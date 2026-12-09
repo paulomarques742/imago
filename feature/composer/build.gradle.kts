@@ -22,6 +22,8 @@ kotlin {
             implementation(project(":core:composition"))
             implementation(project(":core:data"))
             implementation(project(":core:render"))
+            // The subject model, for removing a photo's background.
+            implementation(project(":core:ml"))
             implementation(project(":core:designsystem"))
             implementation(project(":feature:editor"))
             implementation(project(":feature:library"))

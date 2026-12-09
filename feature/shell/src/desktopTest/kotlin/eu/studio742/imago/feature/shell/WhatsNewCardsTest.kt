@@ -12,6 +12,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onAllNodesWithText
@@ -174,7 +176,7 @@ class WhatsNewCardsTest {
         Locale.setDefault(Locale.ENGLISH)
         val support = release.pages.indexOfFirst { it.support }
         assertTrue("the latest release has a support page", support >= 0)
-        assertTrue("the support page comes before the list of smaller things", support < release.pages.lastIndex)
+        assertEquals("the support page closes the deck", release.pages.lastIndex, support)
         val title = runBlocking { getString(release.pages[support].title) }
         var asked = 0
         runDesktopComposeUiTest(width = 1082, height = 2402) {
@@ -197,6 +199,30 @@ class WhatsNewCardsTest {
             }
             onNodeWithText(title).assertDoesNotExist()
             onNodeWithTag("news-support").assertDoesNotExist()
+        }
+    }
+
+    /** A page with a link opens its address, in the app's language, from the button under its text. */
+    @Test fun theTranslationPageOpensThePortalInTheAppLanguage() {
+        listOf(Locale.ENGLISH to "https://imago.742studio.eu/translate/", Locale("pt", "PT") to "https://imago.742studio.eu/pt/traduzir/").forEach { (locale, expected) ->
+            Locale.setDefault(locale)
+            val page = release.pages.indexOfFirst { it.link != null }
+            assertTrue("the latest release has a page with a link", page >= 0)
+            val opened = mutableListOf<String>()
+            val handler = object : UriHandler {
+                override fun openUri(uri: String) { opened += uri }
+            }
+            runDesktopComposeUiTest(width = 1082, height = 2402) {
+                setContent {
+                    CompositionLocalProvider(LocalUriHandler provides handler) {
+                        ImmichRoomTheme {
+                            WhatsNewCards(release, emptyList(), onDone = {}, initialPage = page, animate = false, onSupport = {})
+                        }
+                    }
+                }
+                onNodeWithTag("news-link").performClick()
+            }
+            assertEquals(listOf(expected), opened)
         }
     }
 }

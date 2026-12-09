@@ -2,10 +2,12 @@ package eu.studio742.imago.desktop
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draganddrop.DragAndDropEvent
 import androidx.compose.ui.draganddrop.DragAndDropTarget
@@ -45,6 +47,8 @@ import eu.studio742.imago.feature.editor.LocalRecipeLinks
 import eu.studio742.imago.feature.editor.LocalRecipeGallery
 import eu.studio742.imago.feature.editor.GeneratedMaskTools
 import eu.studio742.imago.feature.editor.LocalGeneratedMaskTools
+import eu.studio742.imago.feature.editor.desktopBatchEditing
+import eu.studio742.imago.feature.library.LocalBatchEditing
 import eu.studio742.imago.feature.editor.isRecipeFileName
 import eu.studio742.imago.feature.editor.readRecipeFile
 import eu.studio742.imago.feature.shell.ImagoApp
@@ -129,6 +133,9 @@ fun main(args: Array<String>) {
     )
         .also(SyncEngine::start)
 
+    // Imports left halfway when the app closed go on where they stopped.
+    eu.studio742.imago.feature.library.DesktopImports.of(graph).resumeAll()
+
     application {
         var focusRequests by remember { mutableStateOf(0) }
         LaunchedEffect(Unit) {
@@ -162,6 +169,7 @@ fun main(args: Array<String>) {
                 LocalRecipeLinks provides account.recipeLinks,
                 LocalRecipeGallery provides account.recipeGallery,
                 LocalGeneratedMaskTools provides generatedMaskTools,
+                LocalBatchEditing provides remember { desktopBatchEditing(graph, generatedMaskTools) },
                 LocalAccountRepository provides account,
                 LocalSyncEngine provides sync,
                 LocalLanguageSettings provides languageSettings,
@@ -203,7 +211,12 @@ fun main(args: Array<String>) {
                             .then(if (dragging) Modifier.border(2.dp, ImagoUi.colors.emphasis) else Modifier),
                         color = ImagoUi.colors.background,
                     ) {
-                        ImagoApp(shell, syncIndicator = indicator)
+                        Box(Modifier.fillMaxSize()) {
+                            ImagoApp(shell, syncIndicator = indicator)
+                            eu.studio742.imago.feature.library.ImportCardOffer(Modifier.align(Alignment.BottomEnd)) { card ->
+                                shell.openImport(card, deviceAllowed = false)
+                            }
+                        }
                     }
                 }
                 }

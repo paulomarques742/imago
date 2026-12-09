@@ -2,6 +2,7 @@ package eu.studio742.imago.feature.library
 
 import eu.studio742.imago.core.designsystem.i18n.UiText
 import eu.studio742.imago.core.designsystem.i18n.toUiText
+import eu.studio742.imago.core.model.RecipePart
 import eu.studio742.imago.core.designsystem.i18n.uiPlural
 import eu.studio742.imago.core.designsystem.i18n.uiText
 import eu.studio742.imago.core.model.isRawOriginal
@@ -209,6 +210,8 @@ data class LibraryUiState(
     val selectionWork: UiText? = null,
     /** A sentence to show once that is not an error: how many copies were saved. */
     val actionMessage: UiText? = null,
+    /** The last batch of recipes, which the message that reports it can undo; null once it is gone. */
+    val batchUndo: BatchUndo? = null,
     /**
      * Raised when an album changed under the open grid. An album is read straight from the server,
      * without the catalogue in between, so nothing else would tell the grid to read it again.
@@ -247,6 +250,8 @@ open class LibraryViewModel(
     private val device: eu.studio742.imago.core.data.DeviceLibrary,
     private val deviceCopies: DeviceCopies? = null,
     private val rotation: PhotoRotation? = null,
+    /** Pasting and applying recipes on the selection; null where nothing edits photos. */
+    val batchEditing: BatchEditing? = null,
 ) : ViewModel() {
     val selectedSource = configuration.selectedLibraryId
     val filter = MutableStateFlow(LibraryFilter.ALL)
@@ -778,35 +783,182 @@ open class LibraryViewModel(
         deviceCopies != null && deviceCopyPlan(selection, edited = true).isNotEmpty()
 
     /**
-     * One copy per photo, counted at the end. A photo that fails does not stop the others: a server
-     * that lost one original should not cost the whole selection.
+     * One copy per photo, counted at the end, in the background: a selection of RAWs is minutes of work,
+     * and it carries on, with its notice, when the app is left. The selection stays until it ends, so
+     * the bar can show where it is.
      */
     fun saveSelectionToDevice(edited: Boolean) {
         val copies = deviceCopies ?: return
         val plan = deviceCopyPlan(chosen, edited)
-        if (plan.isEmpty()) return
-        runOnSelection(uiText(Res.string.library_selection_working), Res.string.library_selection_save_failed) {
-            var failed = 0
-            plan.forEachIndexed { index, (asset, kind) ->
-                progress(Res.plurals.library_selection_saving, index + 1, plan.size)
+        if (plan.isEmpty() || uiState.value.selectionWork != null) return
+        uiState.update { it.copy(selectionWork = uiText(Res.string.library_selection_working)) }
+        val started = copies.runInBackground(
+            work = { onPhase ->
+                saveDeviceCopies(plan, copies) { phase ->
+                    onPhase(phase)
+                    uiState.update { it.copy(selectionWork = phase) }
+                }
+            },
+        ) { result ->
+            val error = result.exceptionOrNull()
+            uiState.update {
+                it.copy(
+                    selectionWork = null,
+                    selection = if (error == null) emptyMap() else it.selection,
+                    actionMessage = result.getOrNull(),
+                    // Cancelled from the notification: the person knows, and nothing went wrong.
+                    actionError = error?.takeUnless { e -> e is CancellationException }?.toUiText(Res.string.library_selection_save_failed),
+                )
+            }
+        }
+        if (!started) uiState.update { it.copy(selectionWork = null, actionError = uiText(Res.string.library_export_busy)) }
+    }
+
+    /** The edit copied in the editor or from the selection, which "Paste" writes over the selection. */
+    val copiedEdit: StateFlow<CopiedEdit?> = CopiedEdits.edit
+
+    /** Whether the selection has photos a recipe can go on; the editor works on still images only. */
+    fun canEditSelection(selection: List<AssetUiModel>): Boolean = batchEditing != null && batchTargets(selection).isNotEmpty()
+
+    /** A recipe is copied from one photo, as in the editor: with several there would be no telling which. */
+    fun canCopyRecipeFrom(selection: List<AssetUiModel>): Boolean =
+        batchEditing != null && selection.singleOrNull()?.let { !it.isVideo && it.recipe != null } == true
+
+    /**
+     * Writes [recipe] over every photo chosen, one at a time. A photo that fails does not stop the others,
+     * and the selection stays: exporting what was just edited is the usual next step.
+     */
+    fun applyToSelection(recipe: BatchRecipe) {
+        val editing = batchEditing ?: return
+        val photos = batchTargets(chosen)
+        if (photos.isEmpty() || uiState.value.selectionWork != null) return
+        if (recipe == BatchRecipe.Copied && CopiedEdits.edit.value == null) return
+        progress(Res.plurals.library_batch_applying, 0, photos.size)
+        viewModelScope.launch {
+            // The editor has already put why each photo failed into the diagnostics, as it does on screen.
+            val (applied, failure) = applyEach(photos, { done -> progress(Res.plurals.library_batch_applying, done, photos.size) }) { asset ->
+                editing.apply(asset, recipe)
+            }
+            if (applied.isNotEmpty()) runCatching { editing.recordUse(recipe) }
+            refreshSelectionRecipes()
+            val failed = photos.size - applied.size
+            uiState.update {
+                it.copy(
+                    selectionWork = null,
+                    // An album is read from the server, not the catalogue: it has to be told.
+                    gridRevision = it.gridRevision + 1,
+                    batchUndo = if (applied.isEmpty()) null else BatchUndo(
+                        message = if (failed == 0) uiPlural(Res.plurals.library_batch_applied, applied.size, applied.size)
+                        else uiPlural(Res.plurals.library_batch_applied_some, failed, applied.size, failed),
+                        photos = applied,
+                    ),
+                    actionError = if (applied.isEmpty()) failure?.toUiText(Res.string.library_batch_failed) else null,
+                )
+            }
+        }
+    }
+
+    /** Puts every photo of the last batch back as it was before it. */
+    fun undoBatch() {
+        val editing = batchEditing ?: return
+        val undo = uiState.value.batchUndo ?: return
+        if (uiState.value.selectionWork != null) return
+        uiState.update { it.copy(batchUndo = null) }
+        progress(Res.plurals.library_batch_restoring, 0, undo.photos.size)
+        viewModelScope.launch {
+            var restored = 0
+            undo.photos.forEachIndexed { index, photo ->
+                progress(Res.plurals.library_batch_restoring, index + 1, undo.photos.size)
                 try {
-                    when (kind) {
-                        CopyKind.ORIGINAL -> copies.saveOriginal(asset)
-                        CopyKind.EDITED -> copies.saveEdited(asset, checkNotNull(asset.recipe))
-                    }
+                    editing.restore(photo.asset, photo.previous)
+                    restored++
                 } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (error: Exception) {
-                    eu.studio742.imago.core.model.diagnostics.LocalDiagnostics.failure(
-                        eu.studio742.imago.core.model.diagnostics.DiagnosticArea.EXPORT, error,
-                        eu.studio742.imago.core.model.diagnostics.DiagnosticOperation.PHOTO_EXPORT)
-                    failed++
+                    if (!currentCoroutineContext().isActive) throw cancelled
+                } catch (_: Exception) {
+                    // Recorded by the editor, as when applying.
                 }
             }
-            val saved = plan.size - failed
-            check(saved > 0) { "No copy could be saved" }
-            if (failed == 0) uiPlural(Res.plurals.library_selection_saved, saved, saved)
-            else uiPlural(Res.plurals.library_selection_saved_some, failed, saved, failed)
+            refreshSelectionRecipes()
+            uiState.update {
+                it.copy(
+                    selectionWork = null,
+                    gridRevision = it.gridRevision + 1,
+                    actionMessage = if (restored == undo.photos.size) uiPlural(Res.plurals.library_batch_restored, restored, restored) else null,
+                    actionError = if (restored < undo.photos.size) uiText(Res.string.library_batch_restore_failed) else null,
+                )
+            }
+        }
+    }
+
+    /**
+     * The chosen photos with the recipes they have now. The selection keeps the models it was made with,
+     * and after a batch those say "not edited" of photos that are: exporting reads them.
+     */
+    private suspend fun refreshSelectionRecipes() {
+        val fresh = uiState.value.selection.mapValues { (id, asset) ->
+            if (asset.isVideo) asset else runCatching { recipes.get(id) }.getOrNull()?.let { asset.copy(recipe = it) } ?: asset
+        }
+        uiState.update { state -> state.copy(selection = state.selection.mapValues { (id, asset) -> fresh[id] ?: asset }) }
+    }
+
+    /** Whether "Export" can send edits to Immich: photos with edits, and an editor to render them. */
+    fun canExportToImmich(selection: List<AssetUiModel>): Boolean = batchEditing != null && immichExportTargets(selection).isNotEmpty()
+
+    /** The chosen photos that would stay out of an export to Immich: they have no edit to send. */
+    fun uneditedInSelection(selection: List<AssetUiModel>): Int = batchTargets(selection).size - immichExportTargets(selection).size
+
+    /**
+     * Sends the edits of the chosen photos to the Immich library [libraryId], one at a time, in the
+     * background. The selection stays until it ends, so the bar can show where it is.
+     */
+    fun exportSelectionToImmich(libraryId: String) {
+        val editing = batchEditing ?: return
+        val photos = immichExportTargets(chosen)
+        if (photos.isEmpty() || uiState.value.selectionWork != null) return
+        uiState.update { it.copy(selectionWork = uiText(Res.string.library_selection_working)) }
+        val started = editing.exportToImmich(
+            photos,
+            libraryId,
+            onProgress = { phase -> uiState.update { it.copy(selectionWork = phase) } },
+        ) { result ->
+            val error = result.exceptionOrNull()
+            uiState.update {
+                it.copy(
+                    selectionWork = null,
+                    selection = if (error == null) emptyMap() else it.selection,
+                    gridRevision = it.gridRevision + 1,
+                    actionMessage = result.getOrNull(),
+                    // Cancelled from the notification: the person knows, and nothing went wrong.
+                    actionError = error?.takeUnless { e -> e is CancellationException }?.toUiText(Res.string.library_export_failed),
+                )
+            }
+        }
+        if (!started) uiState.update { it.copy(selectionWork = null, actionError = uiText(Res.string.library_export_busy)) }
+    }
+
+    /** The message with "Undo" was dismissed: the batch can no longer be undone from here. */
+    fun dismissBatchUndo() = uiState.update { it.copy(batchUndo = null) }
+
+    /** Copies the one photo's recipe with [parts], as "Copy recipe" in the editor does. */
+    fun copyRecipeFromSelection(parts: Set<RecipePart>) {
+        val editing = batchEditing ?: return
+        val asset = chosen.singleOrNull()?.takeUnless { it.isVideo } ?: return
+        if (uiState.value.selectionWork != null) return
+        uiState.update { it.copy(selectionWork = uiText(Res.string.library_batch_copying)) }
+        viewModelScope.launch {
+            val result = try {
+                editing.copy(asset, parts)
+                null
+            } catch (cancelled: CancellationException) {
+                if (!currentCoroutineContext().isActive) throw cancelled
+                cancelled
+            } catch (error: Exception) {
+                error
+            }
+            uiState.update {
+                if (result == null) it.copy(selectionWork = null, actionMessage = uiText(Res.string.library_batch_copied))
+                else it.copy(selectionWork = null, actionError = result.toUiText(Res.string.library_batch_copy_failed))
+            }
         }
     }
 

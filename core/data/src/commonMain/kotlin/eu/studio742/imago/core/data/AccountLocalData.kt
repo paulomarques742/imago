@@ -47,6 +47,8 @@ class AccountLocalData @Inject constructor(private val database: ImmichRoomDatab
     suspend fun removeAccountData() = transaction {
         for ((table, _) in SyncTables.SYNCED) execSQL("DELETE FROM $table")
         execSQL("UPDATE assets SET hasLocalRecipe = 0")
+        // The way back from a batch holds the account's recipes too.
+        execSQL("DELETE FROM batch_steps")
         clearAccountTables()
     }
 

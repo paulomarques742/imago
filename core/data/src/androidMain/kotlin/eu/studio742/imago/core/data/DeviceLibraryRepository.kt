@@ -91,6 +91,18 @@ class DeviceLibraryRepository @Inject constructor(
      */
     @Volatile private var folderPathCache: Map<String, String> = emptyMap()
 
+    /**
+     * Stacks photos an import just put on the device, the first of each group on top. Under the
+     * catalogue's lock, after reading them in: a full read begun before they appeared would otherwise
+     * find them missing and undo the stack.
+     */
+    suspend fun stackImported(groups: List<List<String>>) = withContext(Dispatchers.IO) {
+        refreshing {
+            refreshRows(groups.flatten())
+            groups.forEach { stackTogether(it) }
+        }
+    }
+
     /** Reads again only these photos, after IMAGO itself moved, copied, marked or deleted them. */
     private suspend fun refreshRows(assetIds: Collection<String>) = withContext(Dispatchers.IO) {
         if (assetIds.isEmpty()) return@withContext

@@ -55,7 +55,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Map
-import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.MotionPhotosOn
 import androidx.compose.material.icons.outlined.Add
@@ -85,11 +84,8 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Collections
 import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.automirrored.outlined.Logout
-import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -105,8 +101,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -225,6 +223,8 @@ fun LibraryRoute(
     onOpenSettings: () -> Unit,
     /** Null where the library has no trash to show. */
     onOpenTrash: (() -> Unit)? = null,
+    /** Null where this platform cannot import; given the library to import into. */
+    onOpenImport: ((String) -> Unit)? = null,
     /**
      * The photos chosen on their way to a composition.
      *
@@ -283,6 +283,7 @@ fun LibraryRoute(
             onOpenComposer = onOpenComposer,
             onOpenSettings = onOpenSettings,
             onOpenTrash = onOpenTrash,
+            onOpenImport = onOpenImport,
             onComposeSelection = { selected -> onComposeSelection(selected, viewModel::clearSelection) },
             albumEditing = AlbumEditing(
                 onNewAlbum = { name, place -> albumPick = AlbumPick.New(name, place) },
@@ -443,6 +444,8 @@ private fun LibraryHost(
     onOpenSettings: () -> Unit,
     /** Null where the library has no trash to show. */
     onOpenTrash: (() -> Unit)? = null,
+    /** Null where this platform cannot import; given the library to import into. */
+    onOpenImport: ((String) -> Unit)? = null,
     onComposeSelection: (List<AssetUiModel>) -> Unit,
     albumEditing: AlbumEditing? = null,
 ) {
@@ -519,6 +522,8 @@ private fun LibraryHost(
             onJumpToDate = viewModel::jumpToDate,
             onConsumePendingScroll = viewModel::consumePendingScroll,
             onConsumeActionError = viewModel::consumeActionError,
+            onUndoBatch = viewModel::undoBatch,
+            onDismissBatchUndo = viewModel::dismissBatchUndo,
             onRefresh = {
                 assets.refresh()
                 viewModel.refreshNavigation()
@@ -531,6 +536,12 @@ private fun LibraryHost(
             },
             onOpenSettings = onOpenSettings,
             onOpenTrash = onOpenTrash?.takeIf { hasTrash },
+            // Into an Immich library or the device's own photos. The unified view is both, and says neither.
+            onOpenImport = onOpenImport?.takeIf {
+                sourceId != eu.studio742.imago.core.model.UNIFIED_LIBRARY_ID &&
+                    (importToDeviceAvailable || sourceId != eu.studio742.imago.core.model.DEVICE_LIBRARY_ID)
+            }
+                ?.let { open -> { open(sourceId) } },
             onOpenMap = viewModel::showMap,
             onOpenArchive = { viewModel.openArchive(); viewModel.clearSelection() },
         )
@@ -584,10 +595,14 @@ private fun LibraryScreen(
     onJumpToDate: (LocalDate) -> Unit,
     onConsumePendingScroll: () -> Unit,
     onConsumeActionError: () -> Unit,
+    onUndoBatch: () -> Unit = {},
+    onDismissBatchUndo: () -> Unit = {},
     onRefresh: () -> Unit,
     onOpenSettings: () -> Unit,
     /** Null where the library has no trash to show. */
     onOpenTrash: (() -> Unit)? = null,
+    /** Null where there is nothing to import into: the device's library, the unified one, or no import here. */
+    onOpenImport: (() -> Unit)? = null,
     onOpenMap: (() -> Unit)? = null,
     onOpenArchive: (() -> Unit)? = null,
 ) {
@@ -653,6 +668,13 @@ private fun LibraryScreen(
         snackbarHostState.showSnackbar(message.resolveNow())
         onConsumeActionError()
     }
+    val undoLabel = stringResource(Res.string.library_batch_undo)
+    LaunchedEffect(uiState.batchUndo) {
+        val undo = uiState.batchUndo ?: return@LaunchedEffect
+        // Long enough to look at a few of the photos before deciding: undoing has no other way in.
+        val result = snackbarHostState.showSnackbar(undo.message.resolveNow(), actionLabel = undoLabel, duration = SnackbarDuration.Long)
+        if (result == SnackbarResult.ActionPerformed) onUndoBatch() else onDismissBatchUndo()
+    }
     val inAlbum = uiState.selectedAlbum != null
     // The months the server counts describe the whole library — but they only describe *this* grid
     // when it is not sliced. In an album, a chip or a search the map does not serve, and fast
@@ -702,11 +724,7 @@ private fun LibraryScreen(
                         onOpenSearch = onOpenSearch,
                         onCloseSearch = onCloseSearch,
                         onOpenDatePicker = { datePicker = true },
-                        onRefresh = onRefresh,
-                        onOpenSettings = onOpenSettings,
-                        onOpenTrash = onOpenTrash,
                         onOpenMap = onOpenMap?.takeIf { uiState.hasMap },
-                        onOpenArchive = onOpenArchive?.takeIf { uiState.canArchive },
                     )
                 }
                 // Searching a server: by what is in the photo, or by the file's name. The album list
@@ -823,6 +841,9 @@ private fun LibraryScreen(
                     },
                     onOpenSettings = onOpenSettings,
                     onRefresh = onRefresh,
+                    onOpenTrash = onOpenTrash,
+                    onOpenImport = onOpenImport,
+                    onOpenArchive = onOpenArchive?.takeIf { uiState.canArchive },
                 )
             }
         },
@@ -990,16 +1011,9 @@ private fun LibraryTopBar(
     onOpenSearch: () -> Unit,
     onCloseSearch: () -> Unit,
     onOpenDatePicker: () -> Unit,
-    onRefresh: () -> Unit,
-    onOpenSettings: () -> Unit,
-    /** Null where the library has no trash to show. */
-    onOpenTrash: (() -> Unit)? = null,
     /** Null where the library cannot put its photos on a map. */
     onOpenMap: (() -> Unit)? = null,
-    /** Null where the library has no archive. */
-    onOpenArchive: (() -> Unit)? = null,
 ) {
-    var moreExpanded by remember { mutableStateOf(false) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1045,44 +1059,7 @@ private fun LibraryTopBar(
                 }
             }
             LibrarySourceButton()
-            Box {
-                IconButton(onClick = { moreExpanded = true }) {
-                    Icon(
-                        Icons.Outlined.MoreHoriz,
-                        contentDescription = stringResource(Res.string.library_more_options),
-                        tint = ImagoUi.colors.text,
-                    )
-                }
-                DropdownMenu(expanded = moreExpanded, onDismissRequest = { moreExpanded = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(Res.string.library_settings)) },
-                        leadingIcon = { Icon(Icons.Outlined.Settings, contentDescription = null) },
-                        onClick = { moreExpanded = false; onOpenSettings() },
-                    )
-                    if (onOpenTrash != null) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(Res.string.library_trash)) },
-                            leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
-                            onClick = { moreExpanded = false; onOpenTrash() },
-                        )
-                    }
-                    if (onOpenArchive != null) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(Res.string.library_archive)) },
-                            leadingIcon = { Icon(Icons.Outlined.Archive, contentDescription = null) },
-                            onClick = { moreExpanded = false; onOpenArchive() },
-                        )
-                    }
-                    DropdownMenuItem(
-                        text = { Text(stringResource(Res.string.library_refresh)) },
-                        leadingIcon = { Icon(Icons.Outlined.Refresh, contentDescription = null) },
-                        onClick = {
-                            moreExpanded = false
-                            onRefresh()
-                        },
-                    )
-                }
-            }
+            // Settings, import, trash, archive and refresh are in the bar's «More» below: one menu, not two.
         }
     }
 }
@@ -2452,8 +2429,21 @@ private fun LibrarySelectionBar(
     var askWhich by remember { mutableStateOf(false) }
     var askShareWhich by remember { mutableStateOf(false) }
     var pickAlbum by remember { mutableStateOf(false) }
+    var pickRecipe by remember { mutableStateOf(false) }
+    var copyParts by remember { mutableStateOf(false) }
+    var exporting by remember { mutableStateOf(false) }
+    val copiedEdit by viewModel.copiedEdit.collectAsStateWithLifecycle()
+    val canEdit = viewModel.canEditSelection(selection)
     val openAlbum = viewModel.uiState.collectAsStateWithLifecycle().value.selectedAlbum
     SelectionActionsBar(
+        canPaste = canEdit && copiedEdit != null,
+        onPaste = { viewModel.applyToSelection(BatchRecipe.Copied) },
+        canApplyRecipe = canEdit,
+        onApplyRecipe = { pickRecipe = true },
+        canCopyRecipe = viewModel.canCopyRecipeFrom(selection),
+        onCopyRecipe = { copyParts = true },
+        canExportToImmich = viewModel.canExportToImmich(selection),
+        onExport = { exporting = true },
         selection = selection,
         work = work,
         albumSlot = albumSlotFor(selection, openAlbum),
@@ -2513,6 +2503,41 @@ private fun LibrarySelectionBar(
             sharing = true,
             onChoose = { edited -> askShareWhich = false; viewModel.shareSelection(share, edited) },
             onDismiss = { askShareWhich = false },
+        )
+    }
+    if (exporting) {
+        val canSave = viewModel.canSaveSelectionToDevice(selection)
+        SelectionExportDialog(
+            canSaveToDevice = canSave,
+            canExportToImmich = viewModel.canExportToImmich(selection),
+            count = selection.size,
+            unedited = viewModel.uneditedInSelection(selection),
+            // All from one library: that library is where their edits stack.
+            originId = selection.map { eu.studio742.imago.core.model.AssetReference.parse(it.id).libraryId }.distinct().singleOrNull(),
+            onSaveToDevice = {
+                exporting = false
+                if (deviceCopyNeedsChoice(selection)) askWhich = true else viewModel.saveSelectionToDevice(edited = true)
+            },
+            onExportToImmich = { libraryId -> exporting = false; viewModel.exportSelectionToImmich(libraryId) },
+            onDismiss = { exporting = false },
+        )
+    }
+    val editing = viewModel.batchEditing
+    // The previews are of the first photo chosen that a recipe can go on: what the batch will do to it.
+    val previewPhoto = batchTargets(selection).firstOrNull()
+    if (pickRecipe && editing != null && previewPhoto != null) {
+        editing.RecipePicker(
+            photo = previewPhoto,
+            onPick = { recipe -> pickRecipe = false; viewModel.applyToSelection(recipe) },
+            onDismiss = { pickRecipe = false },
+        )
+    }
+    if (copyParts && editing != null) {
+        val initial = remember { editing.rememberedParts() }
+        editing.CopyPartsDialog(
+            initial = initial,
+            onDismiss = { copyParts = false },
+            onCopy = { parts -> copyParts = false; viewModel.copyRecipeFromSelection(parts) },
         )
     }
     if (pickAlbum) {

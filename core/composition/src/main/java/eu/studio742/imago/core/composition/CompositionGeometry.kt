@@ -158,7 +158,7 @@ fun CompositionElement.paintedBounds(bounds: NormalizedRect = transform.bounds, 
         else -> frame?.let {
             val paper = it.decorationInsets()
             maxOf(it.borderWidth, maxOf(paper.left, paper.top, paper.right, paper.bottom) + it.shadowRadius * 3f)
-        } ?: 0f
+        }?.let { frameExtent -> if (this is CompositionElement.Photo) maxOf(frameExtent, sticker.extent) else frameExtent } ?: 0f
     }
     val paddingX = extent / 1080f
     val paddingY = paddingX * aspect

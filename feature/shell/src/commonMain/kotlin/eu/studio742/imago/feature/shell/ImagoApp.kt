@@ -113,6 +113,24 @@ open class ShellViewModel(private val configuration: ConfigurationRepository) : 
         if (welcomeCompleted.value) destinationState.value = AppDestination.Recipes
     }
 
+    /** A source chosen outside the import screen, until the screen takes it: a camera just plugged in. */
+    internal val incomingImportSource: MutableState<eu.studio742.imago.core.data.ImportSource?> = mutableStateOf(null)
+
+    /**
+     * A camera was plugged in and the person chose IMAGO for it: the import opens on it, into the library
+     * in use. The unified library is two places at once, so it imports into the device's photos. During
+     * the first launch nothing opens: the library's choice comes first. [source] is null when the camera
+     * could not be opened; the screen then lists the cameras plugged in, to try again. Where the
+     * platform does not import into the device ([deviceAllowed] false), it goes to a server library,
+     * and with none nothing opens.
+     */
+    fun openImport(source: eu.studio742.imago.core.data.ImportSource?, deviceAllowed: Boolean = true) {
+        if (!welcomeCompleted.value) return
+        val libraryId = importLibraryFor(selectedLibrary.value, configuration.libraries.value, deviceAllowed) ?: return
+        incomingImportSource.value = source
+        destinationState.value = AppDestination.Import(libraryId)
+    }
+
     /** What another app opened: the shell starts on the photo, or in its editor for "Edit with". */
     fun openViewer(assets: List<AssetUiModel>, index: Int, editing: Boolean) {
         destinationState.value = AppDestination.Photo(assets, index, editing)
@@ -120,6 +138,22 @@ open class ShellViewModel(private val configuration: ConfigurationRepository) : 
 
     /** Whether a viewer already has its photo — after a rotation it must not be opened again. */
     val showsViewer: Boolean get() = destinationState.value is AppDestination.Photo
+}
+
+/**
+ * The library an import opened from outside the app goes to: the one in use, or the device for the
+ * unified one. Without imports into the device, a server library: the one in use, or the first.
+ */
+internal fun importLibraryFor(
+    selected: String,
+    libraries: List<eu.studio742.imago.core.model.LibrarySource>,
+    deviceAllowed: Boolean = true,
+): String? {
+    if (deviceAllowed) {
+        return if (selected == eu.studio742.imago.core.model.UNIFIED_LIBRARY_ID) eu.studio742.imago.core.model.DEVICE_LIBRARY_ID else selected
+    }
+    val servers = libraries.filter { !it.isDevice && !it.isUnified && it.isConnected }
+    return (servers.firstOrNull { it.id == selected } ?: servers.firstOrNull())?.id
 }
 
 /** This platform's [ShellViewModel]: through Hilt on Android, through the app's data layer on desktop. */
@@ -166,6 +200,8 @@ sealed interface AppDestination {
     data class Account(val signUp: Boolean = false) : AppDestination
     data object Recipes : AppDestination
     data object Trash : AppDestination
+    /** Importing from a card, a disk or a camera into [libraryId]. */
+    data class Import(val libraryId: String) : AppDestination
     data object Compositions : AppDestination
     data class Composer(val projectId: String) : AppDestination
     data class Photo(
@@ -307,6 +343,13 @@ private fun ImagoAppContent(viewModel: ShellViewModel, onLeaveViewer: (() -> Uni
 
         current is AppDestination.Trash -> eu.studio742.imago.feature.library.TrashRoute(
             onBack = { destination = AppDestination.Library() },
+        )
+
+        current is AppDestination.Import -> eu.studio742.imago.feature.library.ImportRoute(
+            libraryId = current.libraryId,
+            onBack = { destination = AppDestination.Library() },
+            incoming = viewModel.incomingImportSource.value,
+            onIncomingTaken = { viewModel.incomingImportSource.value = null },
         )
 
         current is AppDestination.Recipes -> RecipeLibraryRoute(
@@ -470,6 +513,11 @@ private fun LibraryPane(
                 },
                 onOpenSettings = { onDestination(AppDestination.Settings) },
                 onOpenTrash = { onDestination(AppDestination.Trash) },
+                onOpenImport = if (eu.studio742.imago.feature.library.importAvailable) {
+                    { id -> onDestination(AppDestination.Import(id)) }
+                } else {
+                    null
+                },
                 onOpenRecipes = { onDestination(AppDestination.Recipes) },
                 onOpenComposer = { onDestination(AppDestination.Compositions) },
                 onComposeSelection = { selected, onAdded ->

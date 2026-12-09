@@ -223,4 +223,31 @@ class BrushRasterTest {
         reference.colour((reference.height / 2) * reference.width + reference.width - 1, colour)
         assertEquals("the right edge keeps the colour of the photo's last column", 240f / 255f, colour[2], 0.02f)
     }
+
+    @Test
+    fun strokesPaintOverExistingWeights() {
+        val width = 40
+        val height = 20
+        // Left half already in, right half out.
+        val values = FloatArray(width * height) { if (it % width < width / 2) 1f else 0f }
+        paintBrushStrokes(
+            values, width, height,
+            listOf(
+                stroke(0.8f, 0.5f, 0.8f, 0.5f, radius = 0.2f),
+                stroke(0.2f, 0.5f, 0.2f, 0.5f, radius = 0.2f, erase = true),
+            ),
+        )
+        val middle = height / 2 * width
+        assertEquals("the stroke adds where there was nothing", 1f, values[middle + 32], 0.01f)
+        assertEquals("the eraser takes away what was there", 0f, values[middle + 8], 0.01f)
+        assertEquals("away from both strokes nothing changes", 1f, values[middle + 15], 0.01f)
+        assertEquals(0f, values[middle + 25], 0.01f)
+    }
+
+    @Test
+    fun noStrokesLeaveTheWeightsAlone() {
+        val values = floatArrayOf(0.25f, 0.5f)
+        paintBrushStrokes(values, 2, 1, emptyList())
+        assertEquals(0.25f, values[0], 0f)
+    }
 }

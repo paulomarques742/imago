@@ -23,6 +23,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.RequestBody.Companion.asRequestBody
+import okio.source
 import eu.studio742.imago.core.immich.generated.ImmichContract
 import eu.studio742.imago.core.immich.generated.ImmichKeyPermissions
 import eu.studio742.imago.core.model.ImmichPerson
@@ -896,6 +897,51 @@ class OkHttpImmichApi(
         ImmichUploadResult(uploaded.id, uploaded.status)
     }
 
+    override suspend fun checkBulkUpload(
+        connection: ImmichConnection,
+        files: List<ImmichChecksumQuery>,
+    ): List<ImmichUploadCheck> = withContext(Dispatchers.IO) {
+        if (files.isEmpty()) return@withContext emptyList()
+        validateConnection(connection)
+        val body = json.encodeToString(BulkUploadCheckDto(files.map { BulkUploadCheckItemDto(it.id, it.sha1Hex) }))
+            .toRequestBody(JSON_MEDIA_TYPE)
+        executeJson<BulkUploadCheckResponseDto>(
+            request = Request.Builder().url(endpoint(connection, ImmichContract.CHECK_BULK_UPLOAD)).post(body).build(),
+            apiKey = connection.apiKey,
+            permission = ImmichKeyPermissions.CHECK_BULK_UPLOAD,
+        ).results.map { it.toDomain() }
+    }
+
+    override suspend fun uploadOriginal(
+        connection: ImmichConnection,
+        original: ImmichOriginalUpload,
+    ): ImmichUploadResult = withContext(Dispatchers.IO) {
+        val version = validateConnection(connection)
+        val mediaType = original.mimeType.toMediaTypeOrNull() ?: "application/octet-stream".toMediaType()
+        val builder = MultipartBody.Builder()
+            .setType(MultipartBody.FORM)
+            .addFormDataPart("assetData", original.fileName, StreamRequestBody(mediaType, original.length, original.open))
+            .addFormDataPart("fileCreatedAt", original.fileCreatedAt)
+            .addFormDataPart("fileModifiedAt", original.fileModifiedAt)
+            .addFormDataPart("filename", original.fileName)
+        if (version.major < 3) {
+            // Stable per content: the same file sent twice is the same asset to a 2.x server too.
+            builder
+                .addFormDataPart("deviceAssetId", "imago-import-${original.sha1Hex}")
+                .addFormDataPart("deviceId", "immichroom-android")
+        }
+        val uploaded = executeJson<AssetMediaResponseDto>(
+            request = Request.Builder()
+                .url(endpoint(connection, ImmichContract.UPLOAD_ASSET))
+                .header(ImmichContract.CHECKSUM_HEADER, original.sha1Hex)
+                .post(builder.build())
+                .build(),
+            apiKey = connection.apiKey,
+            permission = ImmichKeyPermissions.UPLOAD_ASSET,
+        )
+        ImmichUploadResult(uploaded.id, uploaded.status)
+    }
+
     private fun assetUrl(connection: ImmichConnection, assetId: String, size: String): String {
         val path = ImmichContract.VIEW_ASSET.replace("{id}", assetId)
         return endpoint(connection, path).newBuilder().addQueryParameter("size", size).build().toString()
@@ -1051,6 +1097,8 @@ class OkHttpImmichApi(
             ImmichContract.PLAY_ASSET_VIDEO to DiagnosticOperation.VIDEO,
             ImmichContract.DOWNLOAD_ASSET to DiagnosticOperation.DOWNLOAD,
             ImmichContract.UPLOAD_ASSET to DiagnosticOperation.UPLOAD,
+            // Before the asset paths: "/assets/{id}" would take "bulk-upload-check" for an id.
+            ImmichContract.CHECK_BULK_UPLOAD to DiagnosticOperation.IMPORT_CHECK,
             ImmichContract.GET_STACK to DiagnosticOperation.STACK,
             ImmichContract.CREATE_STACK to DiagnosticOperation.STACK,
             ImmichContract.GET_ASSET_INFO to DiagnosticOperation.ASSET,
@@ -1077,6 +1125,57 @@ class OkHttpImmichApi(
 
 @Serializable
 private data class AssetMediaResponseDto(val id: String, val status: String)
+
+@Serializable
+private data class BulkUploadCheckItemDto(val id: String, val checksum: String)
+
+@Serializable
+private data class BulkUploadCheckDto(val assets: List<BulkUploadCheckItemDto>)
+
+@Serializable
+private data class BulkUploadCheckResultDto(
+    val id: String,
+    val action: String,
+    val reason: String? = null,
+    val assetId: String? = null,
+    val isTrashed: Boolean? = null,
+) {
+    fun toDomain() = ImmichUploadCheck(
+        id = id,
+        accepted = action == "accept",
+        rejection = when (reason) {
+            null -> null
+            "duplicate" -> ImmichUploadRejection.DUPLICATE
+            "unsupported-format" -> ImmichUploadRejection.UNSUPPORTED_FORMAT
+            else -> ImmichUploadRejection.OTHER
+        },
+        existingAssetId = assetId,
+        isTrashed = isTrashed == true,
+    )
+}
+
+@Serializable
+private data class BulkUploadCheckResponseDto(val results: List<BulkUploadCheckResultDto>)
+
+/**
+ * A file sent as it is read. One shot: OkHttp does not repeat it on its own, because the source may
+ * be a camera that cannot be read twice; the import repeats it, opening the source again.
+ */
+private class StreamRequestBody(
+    private val type: okhttp3.MediaType,
+    private val length: Long,
+    private val open: () -> java.io.InputStream,
+) : okhttp3.RequestBody() {
+    override fun contentType() = type
+    override fun contentLength() = length
+    override fun isOneShot() = true
+    override fun writeTo(sink: okio.BufferedSink) {
+        open().use { input ->
+            val source = input.source()
+            sink.writeAll(source)
+        }
+    }
+}
 
 @Serializable
 private data class StackCreateDto(val assetIds: List<String>)

@@ -113,4 +113,26 @@ class ConnectionProfilesTest {
             assertNull(plain.takeRequest().getHeader("CF-Access-Client-Id"))
         } finally { plain.shutdown() }
     }
+
+    @Test
+    fun anImportCarriesTheHeadersOnEveryRequest() = runTest {
+        val address = protectedServer.url("/").toString()
+        registry.replaceAll(listOf(library(address, cloudflare)))
+        val api = OkHttpImmichApi(client)
+        val connection = eu.studio742.imago.core.model.ImmichConnection(address, "key")
+        repeat(2) { protectedServer.enqueue(MockResponse().setBody("""{"major":3,"minor":1,"patch":0}""")) }
+        protectedServer.enqueue(MockResponse().setBody("""{"results":[{"id":"a","action":"accept"}]}"""))
+        repeat(2) { protectedServer.enqueue(MockResponse().setBody("""{"major":3,"minor":1,"patch":0}""")) }
+        protectedServer.enqueue(MockResponse().setResponseCode(201).setBody("""{"id":"asset-1","status":"created"}"""))
+
+        api.checkBulkUpload(connection, listOf(ImmichChecksumQuery("a", "0123abcd")))
+        api.uploadOriginal(connection, ImmichOriginalUpload("a.jpg", "image/jpeg", 5, "0123abcd",
+            "2026-11-30T09:00:00Z", "2026-11-30T09:00:00Z") { "bytes".byteInputStream() })
+
+        val requests = List(protectedServer.requestCount) { protectedServer.takeRequest() }
+        assertEquals(listOf("/api/assets/bulk-upload-check", "/api/assets"), requests.map { it.path }.filter { it!!.startsWith("/api/assets") })
+        assertTrue("Every request of an import has to pass the protection",
+            requests.all { it.getHeader("CF-Access-Client-Secret") == "s3cret" })
+    }
+
 }

@@ -42,7 +42,10 @@ import eu.studio742.imago.core.designsystem.NativeDialogs
 @Composable
 actual fun libraryViewModel(key: String?): LibraryViewModel {
     val graph = LocalDesktopDataGraph.current
-    return viewModel(key = key) { LibraryViewModel(graph.library, graph.recipes, graph.configuration, graph.folders) }
+    val batchEditing = LocalBatchEditing.current
+    return viewModel(key = key) {
+        LibraryViewModel(graph.library, graph.recipes, graph.configuration, graph.folders, batchEditing = batchEditing)
+    }
 }
 
 @Composable
@@ -168,3 +171,9 @@ actual fun rememberCertificateFilePicker(onPicked: (ByteArray?) -> Unit): () -> 
         }
     }
 }
+
+/**
+ * The batch the desktop app provides: the editor, which builds it, sits above this module. Null in a
+ * window that edits nothing, and then the selection offers no recipes.
+ */
+val LocalBatchEditing = androidx.compose.runtime.staticCompositionLocalOf<BatchEditing?> { null }

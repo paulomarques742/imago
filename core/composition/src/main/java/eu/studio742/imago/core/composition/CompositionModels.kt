@@ -229,6 +229,40 @@ data class FrameStyle(
     val decoration: MediaFrameDecoration = MediaFrameDecoration(),
 )
 
+/**
+ * Effects that follow a photo's transparency — its silhouette — rather than its box: an outline, a shadow
+ * and a glow. They are what turns a cut-out into a sticker. Sizes are in pixels of a page 1080 wide, like
+ * a frame's border, so they scale with the page. The defaults draw nothing, so older projects stay as they were.
+ */
+@Serializable
+data class StickerEffects(
+    val outlineWidth: Float = 0f,
+    val outlineArgb: Long = 0xFFFFFFFF,
+    /** How much the outline rounds the silhouette off, from 0 (close to it) to 1. */
+    val smoothness: Float = DEFAULT_STICKER_SMOOTHNESS,
+    val shadowRadius: Float = 0f,
+    /** How far the shadow falls, and towards where on the page: degrees clockwise from the right. */
+    val shadowDistance: Float = 0f,
+    val shadowAngleDegrees: Float = 90f,
+    val shadowArgb: Long = 0x80000000,
+    val glowRadius: Float = 0f,
+    val glowArgb: Long = 0xFFFFFFFF,
+    val glowStrength: Float = 1f,
+) {
+    val isEmpty: Boolean get() = outlineWidth <= 0f && shadowRadius <= 0f && shadowDistance <= 0f && glowRadius <= 0f
+
+    /** How far past the photo's box the effects can paint, in the same units. A blur's sigma is half its radius. */
+    val extent: Float get() = if (isEmpty) 0f else outlineWidth.coerceAtLeast(0f) + maxOf(
+        shadowDistance.coerceAtLeast(0f) + shadowRadius.coerceAtLeast(0f) * STICKER_BLUR_REACH / 2f,
+        glowRadius.coerceAtLeast(0f) * STICKER_BLUR_REACH / 2f,
+    )
+}
+
+/** How many sigmas of a blur are painted: past three, what is left does not show in 8 bits. */
+const val STICKER_BLUR_REACH = 3f
+
+const val DEFAULT_STICKER_SMOOTHNESS = .5f
+
 @Serializable
 data class PlacementCrop(
     val offsetX: Float = 0f,
@@ -342,6 +376,7 @@ sealed class CompositionElement {
         override val locked: Boolean = false,
         override val visible: Boolean = true,
         override val repeatOnPages: Set<Int> = emptySet(),
+        val sticker: StickerEffects = StickerEffects(),
     ) : CompositionElement()
 
     @Serializable

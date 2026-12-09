@@ -160,6 +160,18 @@ class BrushReference internal constructor(val width: Int, val height: Int, priva
     }
 
     companion object {
+        /** [photo]'s colours one texel per pixel, at its own resolution. */
+        internal fun exact(photo: PixelBuffer): BrushReference {
+            val rgb = FloatArray(photo.width * photo.height * 3)
+            for (index in photo.pixels.indices) {
+                val argb = photo.pixels[index]
+                rgb[index * 3] = ((argb ushr 16) and 0xFF) / 255f
+                rgb[index * 3 + 1] = ((argb ushr 8) and 0xFF) / 255f
+                rgb[index * 3 + 2] = (argb and 0xFF) / 255f
+            }
+            return BrushReference(photo.width, photo.height, rgb)
+        }
+
         /** [source] is the photo in image space — before crop and rotation — at any resolution. */
         fun of(source: PixelSurface): BrushReference {
             val (width, height) = brushRasterSize(source.width.toFloat() / source.height)
@@ -473,4 +485,20 @@ class BrushRasterCache {
                 points.size >= previous.points.size &&
                 (previous.points.indices).all { points[it] == previous.points[it] }
             )
+}
+
+/**
+ * Paints [strokes], in order, over [values] — a [width] × [height] weight map from 0 to 1 — with the
+ * editor's brush: the same dabs, feather, flow and density, the same build-up and the same eraser.
+ *
+ * Unlike a mask's brush, which starts from nothing, this starts from what is in [values]: it is how a
+ * generated cut is corrected by hand. The Auto Mask needs the photo's colours and is not applied here.
+ */
+fun paintBrushStrokes(values: FloatArray, width: Int, height: Int, strokes: List<BrushStroke>) {
+    require(values.size == width * height) { "The weights do not match ${width}x$height" }
+    if (strokes.isEmpty()) return
+    val raster = BrushRaster(width, height)
+    for (index in values.indices) raster.set(index, values[index])
+    for (stroke in strokes) BrushRasterizer.paint(raster, stroke.copy(autoMask = false), 0, null)
+    for (index in values.indices) values[index] = raster.valueAt(index)
 }

@@ -9,6 +9,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -76,7 +81,8 @@ internal fun CompositionPageCanvas(
 ) {
     val context = LocalPlatformContext.current
     val uiColors = ImagoUi.colors
-    val unit = with(LocalDensity.current) { width.toPx() } / REFERENCE_PAGE_WIDTH
+    val density = LocalDensity.current
+    val unit = with(density) { width.toPx() } / REFERENCE_PAGE_WIDTH
     Box(Modifier.size(width, height).clipToBounds()) {
         Background(
             page.backgroundOverride ?: project.background,
@@ -110,16 +116,26 @@ internal fun CompositionPageCanvas(
                         scaleY = if (element.transform.mirrorVertical) -1f else 1f
                     }
                 when (element) {
-                    is CompositionElement.Photo -> AsyncImage(
-                        model = ImageRequest.Builder(context)
-                            .data(thumbnailUrl(element.media.assetId))
-                            .libraryAuth(apiKey(element.media.assetId))
-                            .build(),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        alignment = placementAlignment(element.crop),
-                        modifier = cell.compositionFrameDecoration(element.frame, unit, element.transform.opacity).placementZoom(element.crop),
-                    )
+                    is CompositionElement.Photo -> key(element.id) {
+                        // A sticker's effects read the silhouette from the image shown here. A miniature
+                        // whose image came without transparency shows none, as it shows no cut-out either.
+                        var shown by remember { mutableStateOf<coil3.Image?>(null) }
+                        val boxWidth = with(density) { (width * b.width).toPx() }
+                        val boxHeight = with(density) { (height * b.height).toPx() }
+                        val layer = rememberStickerLayer(shown, element, boxWidth, boxHeight, unit)
+                        AsyncImage(
+                            model = ImageRequest.Builder(context)
+                                .data(thumbnailUrl(element.media.assetId))
+                                .libraryAuth(apiKey(element.media.assetId))
+                                .build(),
+                            contentDescription = null,
+                            onSuccess = { shown = it.result.image },
+                            contentScale = ContentScale.Crop,
+                            alignment = placementAlignment(element.crop),
+                            modifier = cell.compositionFrameDecoration(element.frame, unit, element.transform.opacity,
+                                element.sticker.extent, element.stickerDrawing(layer, unit)).placementZoom(element.crop),
+                        )
+                    }
                     is CompositionElement.Video -> AsyncImage(
                         model = ImageRequest.Builder(context)
                             .data(thumbnailUrl(element.media.assetId))

@@ -56,7 +56,6 @@
     <string name="library_type_video">Video</string>
     <string name="library_type_raw">RAW</string>
     <string name="library_search">Search</string>
-    <string name="library_more_options">More options</string>
     <string name="library_end_selection">End selection</string>
     <string name="library_file_name">File name</string>
     <string name="library_close_search">Close search</string>
@@ -584,4 +583,163 @@
     <string name="community_check_failed">Couldn’t check for forum replies. Check your connection and try again. Previously found replies are still shown.</string>
     <string name="community_state_save_failed">Couldn’t save the reply status on this device. You may see these replies again after restarting.</string>
     <string name="community_reply_check_on_open">When you open or return to IMAGO, the app checks for replies to topics you posted from this device and shows a message if there are new replies.</string>
+    <string name="library_import_channel">Imports</string>
+    <string name="library_import_sending">Importing to %1$s</string>
+    <string name="library_import_finished">Import finished</string>
+    <string name="library_import_waiting">Import paused</string>
+    <string name="library_import_stopped">Import stopped</string>
+    <string name="library_import_all_on_server">Every file is on %1$s.</string>
+    <string name="library_import_waiting_source">Connect the card, disk or camera again to go on.</string>
+    <string name="library_import_out_of_space">Not enough space on the device to copy the rest.</string>
+    <plurals name="library_import_progress">
+        <item quantity="one">%1$d of %2$d on the server</item>
+        <item quantity="other">%1$d of %2$d on the server</item>
+    </plurals>
+    <plurals name="library_import_waiting_route">
+        <item quantity="one">%1$d large file waits for your home network or VPN.</item>
+        <item quantity="other">%1$d large files wait for your home network or VPN.</item>
+    </plurals>
+    <plurals name="library_import_in_trash">
+        <item quantity="one">%1$d is in the server’s trash.</item>
+        <item quantity="other">%1$d are in the server’s trash.</item>
+    </plurals>
+    <plurals name="library_import_unsupported">
+        <item quantity="one">%1$d is in a format the server doesn’t take.</item>
+        <item quantity="other">%1$d are in formats the server doesn’t take.</item>
+    </plurals>
+    <plurals name="library_import_retrying">
+        <item quantity="one">%1$d will be tried again.</item>
+        <item quantity="other">%1$d will be tried again.</item>
+    </plurals>
+    <string name="library_import_album_permission">Not put in the album: the API key can’t change albums. The files are in the library.</string>
+    <string name="library_import_album_gone">The album no longer exists on the server. The files are in the library.</string>
+    <string name="library_import_album_failed">Couldn’t put them in the album. The files are in the library.</string>
+    <string name="library_import_stack_permission">RAW and JPEG not stacked: the API key needs the stack.create permission. The files are on the server.</string>
+    <string name="library_import_stack_failed">Some RAW and JPEG pairs couldn’t be stacked. The files are on the server.</string>
+    <string name="library_import_stack_failed_device">Some RAW and JPEG pairs couldn’t be stacked. The photos are on this device.</string>
+    <string name="library_import">Import</string>
+    <string name="library_import_title">Import to %1$s</string>
+    <string name="library_import_choose_source">Choose a card, disk or folder</string>
+    <string name="library_import_from_camera">Import from %1$s</string>
+    <string name="library_import_camera_failed">Couldn’t open the camera. Close any other app using it, unplug the cable and plug it in again.</string>
+    <string name="library_import_card_inserted">Card inserted: %1$s</string>
+    <string name="library_import_not_now">Not now</string>
+    <string name="library_import_source_hint">Connect a camera by cable, a card reader or a disk. Imports go on in the background.</string>
+    <string name="library_import_listing">Reading the list of files…</string>
+    <plurals name="library_import_found">
+        <item quantity="one">%1$d found</item>
+        <item quantity="other">%1$d found</item>
+    </plurals>
+    <string name="library_import_oldest_first">Oldest first</string>
+    <string name="library_import_newest_first">Newest first</string>
+    <string name="library_import_list_failed">Couldn’t read the files of this source.</string>
+    <string name="library_import_empty_source">No photos or videos here.</string>
+    <string name="library_import_select_new">Choose the new ones</string>
+    <string name="library_import_select_none">Choose none</string>
+    <string name="library_import_scanning">Comparing with the server: %1$d of %2$d</string>
+    <string name="library_import_on_server">Already on the server</string>
+    <string name="library_import_select_day">Choose all of this day</string>
+    <string name="library_import_destination">Where</string>
+    <string name="library_import_to_library">Library only</string>
+    <string name="library_import_to_album">An album</string>
+    <string name="library_import_to_new_album">A new album</string>
+    <string name="library_import_album_name">Album name</string>
+    <string name="library_import_choose_album">Choose an album</string>
+    <string name="library_import_mode">How</string>
+    <string name="library_import_mode_copy">Copy to the device first</string>
+    <string name="library_import_mode_copy_hint">You can unplug the source once it’s copied. Needs %1$s; %2$s free.</string>
+    <string name="library_import_mode_direct">Send straight from the source</string>
+    <string name="library_import_mode_direct_hint">Uses no space, but keep the source plugged in until the end.</string>
+    <string name="library_import_resume">Resume</string>
+    <string name="library_import_restore">Restore from trash</string>
+    <string name="library_import_restore_failed">Couldn’t restore them from the server’s trash.</string>
+    <string name="library_import_pause">Pause</string>
+    <string name="library_import_paused">Import paused. It goes on when you resume it.</string>
+    <string name="library_import_close">Close</string>
+    <string name="library_import_open">Imports</string>
+    <string name="library_import_size">%1$s chosen</string>
+    <plurals name="library_import_new_of">
+        <item quantity="one">%1$d new of %2$d</item>
+        <item quantity="other">%1$d new of %2$d</item>
+    </plurals>
+    <plurals name="library_import_large_warning">
+        <item quantity="one">%1$d file is too large for your server’s addresses known now. It will wait for your home network or VPN.</item>
+        <item quantity="other">%1$d files are too large for your server’s addresses known now. They will wait for your home network or VPN.</item>
+    </plurals>
+    <plurals name="library_import_start">
+        <item quantity="one">Import %1$d file</item>
+        <item quantity="other">Import %1$d files</item>
+    </plurals>
+    <string name="library_import_unknown_day">No date</string>
+    <string name="library_import_this_device">this device</string>
+    <string name="library_import_on_device">Already on this device</string>
+    <string name="library_import_to_device_folder">IMAGO folder</string>
+    <string name="library_import_album_gone_device">The album no longer exists on this device. The files are in the IMAGO folder.</string>
+    <plurals name="library_import_progress_device">
+        <item quantity="one">%1$d of %2$d copied</item>
+        <item quantity="other">%1$d of %2$d copied</item>
+    </plurals>
+    <plurals name="library_import_unsupported_device">
+        <item quantity="one">%1$d is in a format this device doesn’t keep with its photos.</item>
+        <item quantity="other">%1$d are in formats this device doesn’t keep with its photos.</item>
+    </plurals>
+    <!-- Editing many photos at once from the selection -->
+    <string name="library_selection_paste">Paste</string>
+    <string name="library_selection_apply_recipe">Apply recipe…</string>
+    <string name="library_selection_copy_recipe">Copy recipe</string>
+    <string name="library_batch_failed">The photos couldn’t be edited.</string>
+    <string name="library_batch_undo">Undo</string>
+    <string name="library_batch_restore_failed">Some photos couldn’t be put back as they were.</string>
+    <string name="library_batch_copying">Copying the recipe…</string>
+    <string name="library_batch_copied">Recipe copied.</string>
+    <string name="library_batch_copy_failed">Couldn’t copy the recipe.</string>
+    <plurals name="library_batch_applying">
+        <item quantity="one">Editing %1$d of %2$d…</item>
+        <item quantity="other">Editing %1$d of %2$d…</item>
+    </plurals>
+    <plurals name="library_batch_applied">
+        <item quantity="one">Applied to %1$d photo.</item>
+        <item quantity="other">Applied to %1$d photos.</item>
+    </plurals>
+    <plurals name="library_batch_applied_some">
+        <item quantity="one">Applied to %1$d photos; %2$d couldn’t be edited.</item>
+        <item quantity="other">Applied to %1$d photos; %2$d couldn’t be edited.</item>
+    </plurals>
+    <plurals name="library_batch_restoring">
+        <item quantity="one">Undoing %1$d of %2$d…</item>
+        <item quantity="other">Undoing %1$d of %2$d…</item>
+    </plurals>
+    <plurals name="library_batch_restored">
+        <item quantity="one">%1$d photo is back as it was.</item>
+        <item quantity="other">%1$d photos are back as they were.</item>
+    </plurals>
+    <!-- Exporting the selection -->
+    <string name="library_selection_export">Export…</string>
+    <plurals name="library_export_title">
+        <item quantity="one">Export %1$d photo</item>
+        <item quantity="other">Export %1$d photos</item>
+    </plurals>
+    <string name="library_export_body">Each original is read and exported at full resolution as a JPEG.</string>
+    <string name="library_export_immich">Send to Immich</string>
+    <string name="library_export_immich_note">Each edit is stacked with its original, in the storage Immich manages. Photos from an external library may show apart from their edits in folder views.</string>
+    <plurals name="library_export_unedited">
+        <item quantity="one">%1$d photo has no edits and stays out.</item>
+        <item quantity="other">%1$d photos have no edits and stay out.</item>
+    </plurals>
+    <string name="library_export_failed">Couldn’t export the photos.</string>
+    <string name="library_export_busy">Another export is still running.</string>
+    <!-- What a running import is doing now, and cancelling one -->
+    <string name="library_import_phase_copying">Copying to this device: %1$d of %2$d</string>
+    <string name="library_import_phase_copying_device">Copying into this device’s photos: %1$d of %2$d</string>
+    <string name="library_import_phase_reading">Reading from the source: %1$d of %2$d</string>
+    <string name="library_import_phase_checking">Checking what the server already has…</string>
+    <string name="library_import_phase_sending">Sending to the server: %1$d of %2$d</string>
+    <string name="library_import_phase_confirming">Confirming with the server…</string>
+    <string name="library_import_phase_finishing">Finishing up…</string>
+    <string name="library_import_cancel">Cancel</string>
+    <string name="library_import_cancel_question">Cancel this import?</string>
+    <string name="library_import_cancel_body">What’s already on %1$s stays there. The rest isn’t sent, and any copies made on this device are deleted.</string>
+    <string name="library_import_cancel_body_device">What’s already copied stays in this device’s photos. The rest isn’t copied.</string>
+    <string name="library_import_cancel_confirm">Cancel import</string>
+    <string name="library_import_keep">Keep importing</string>
 </resources>

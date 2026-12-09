@@ -6,6 +6,13 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
+import eu.studio742.imago.core.data.db.BatchStepEntity
+import eu.studio742.imago.core.data.db.RecipeVersionEntity
+import eu.studio742.imago.core.model.AUTOMATIC_VERSIONS_KEPT
+import eu.studio742.imago.core.model.RecipeVersion
+import eu.studio742.imago.core.model.VersionReason
+import eu.studio742.imago.core.model.forVersion
+import kotlinx.coroutines.flow.emitAll
 import eu.studio742.imago.core.data.db.ImmichRoomDatabase
 import eu.studio742.imago.core.data.db.RecipeEntity
 import eu.studio742.imago.core.data.db.SyncState
@@ -47,6 +54,88 @@ class RoomRecipeRepository @Inject constructor(
             ?: return null
         return json.decodeFromString<EditRecipe>(entity.recipeJson).copy(assetId = assetId)
     }
+
+    override suspend fun batchStep(assetId: String): BatchStep? {
+        val ref = localReference(assetId) ?: return null
+        val row = database.batchStepDao().get(ref.libraryId, ref.localId) ?: return null
+        return runCatching {
+            BatchStep(
+                before = row.beforeJson?.let { json.decodeFromString<EditRecipe>(it).copy(assetId = assetId) },
+                after = json.decodeFromString<EditRecipe>(row.afterJson).copy(assetId = assetId),
+                appliedAt = row.appliedAt,
+            )
+        }.getOrNull()
+    }
+
+    override suspend fun saveBatchStep(assetId: String, step: BatchStep) {
+        val ref = localReference(assetId) ?: return
+        database.batchStepDao().upsert(
+            BatchStepEntity(ref.libraryId, ref.localId, step.before?.let { json.encodeToString(it) }, json.encodeToString(step.after), step.appliedAt),
+        )
+    }
+
+    override suspend fun forgetBatchStep(assetId: String) {
+        val ref = localReference(assetId) ?: return
+        database.batchStepDao().delete(ref.libraryId, ref.localId)
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    override fun versions(assetId: String): Flow<List<RecipeVersion>> = kotlinx.coroutines.flow.flow {
+        val sha1 = localReference(assetId)?.let { hashes.sha1(assetId) }
+        if (sha1 == null) emit(emptyList()) else emitAll(database.recipeVersionDao().observe(sha1).map { rows -> rows.mapNotNull(::versionOf) })
+    }
+
+    override suspend fun saveVersion(assetId: String, version: RecipeVersion): Boolean {
+        val sha1 = localReference(assetId)?.let { hashes.sha1(assetId) } ?: return false
+        val now = Instant.now().toString()
+        val dao = database.recipeVersionDao()
+        database.withTransaction {
+            val previous = dao.getAny(sha1, version.id)
+            dao.upsert(
+                RecipeVersionEntity(
+                    contentSha1 = sha1,
+                    id = version.id,
+                    name = version.name,
+                    automatic = version.automatic,
+                    reason = version.reason?.name,
+                    recipeJson = json.encodeToString(version.recipe.forVersion()),
+                    createdAt = version.createdAt,
+                    sync = (previous?.sync ?: SyncState()).edited(now),
+                ),
+            )
+            dao.list(sha1).filter { it.automatic }.drop(AUTOMATIC_VERSIONS_KEPT).forEach { forget(it, now) }
+        }
+        return true
+    }
+
+    override suspend fun deleteVersion(assetId: String, versionId: String) {
+        val sha1 = localReference(assetId)?.let { hashes.sha1(assetId) } ?: return
+        database.withTransaction {
+            database.recipeVersionDao().getAny(sha1, versionId)?.let { forget(it, Instant.now().toString()) }
+        }
+    }
+
+    /** A version that never reached the backend has nobody to tell it was deleted. */
+    private suspend fun forget(row: RecipeVersionEntity, now: String) {
+        val dao = database.recipeVersionDao()
+        if (row.sync.remoteRevision == null) dao.delete(row.contentSha1, row.id)
+        else if (row.sync.deletedAt == null) dao.upsert(row.copy(sync = row.sync.deleted(now)))
+    }
+
+    private fun versionOf(row: RecipeVersionEntity): RecipeVersion? = runCatching {
+        RecipeVersion(
+            id = row.id,
+            name = row.name,
+            automatic = row.automatic,
+            reason = row.reason?.let { name -> VersionReason.entries.firstOrNull { it.name == name } },
+            recipe = json.decodeFromString<EditRecipe>(row.recipeJson),
+            createdAt = row.createdAt,
+        )
+    }.getOrNull()
+
+    /** A photo whose recipe lives in this table: not an opened file, not one only on another server. */
+    private fun localReference(assetId: String): AssetReference? =
+        runCatching { AssetReference.parse(assetId) }.getOrNull()?.takeIf { it.libraryId != OPENED_LIBRARY_ID && !it.isRemote }
 
     override fun conflicts(assetId: String): Flow<List<RecipeConflictVersion>> {
         val ref = runCatching { AssetReference.parse(assetId) }.getOrNull() ?: return flowOf(emptyList())

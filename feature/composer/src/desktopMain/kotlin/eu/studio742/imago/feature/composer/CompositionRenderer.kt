@@ -9,6 +9,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import eu.studio742.imago.core.composition.*
+import eu.studio742.imago.core.render.decodePixelsReduced
 import java.io.ByteArrayOutputStream
 import javax.imageio.ImageIO
 import kotlin.math.*
@@ -20,6 +21,11 @@ import kotlin.math.*
  * decided by the page's `PageVideoPlan`, the same one the phone encodes from.
  */
 class CompositionRenderer {
+    private class Silhouette(val alpha: StickerAlpha?)
+
+    /** Weak, and by identity: an array is one image for as long as someone holds it. */
+    private val silhouettes = java.util.WeakHashMap<ByteArray, Silhouette>()
+
     /** [size], when given, is the exact output — a video's, which has to be even on both sides. */
     fun render(project: CompositionProject, pageIndex: Int, media: Map<String, ByteArray>,
         maxSide: Int = Int.MAX_VALUE, size: Pair<Int, Int>? = null): ByteArray {
@@ -51,7 +57,7 @@ class CompositionRenderer {
                     paint.isAntiAlias = true
                     paint.alpha = (element.transform.opacity.coerceIn(0f, 1f) * 255).roundToInt()
                     when (element) {
-                        is CompositionElement.Photo -> photo(canvas, media[element.id] ?: media[element.media.assetId], local, element.crop, element.frame, paint, w / REFERENCE_PAGE_WIDTH)
+                        is CompositionElement.Photo -> photo(canvas, media[element.id] ?: media[element.media.assetId], local, element.crop, element.frame, paint, w / REFERENCE_PAGE_WIDTH, element)
                         is CompositionElement.Video -> media[element.id]?.let { frame ->
                             photo(canvas, frame, local, element.crop, element.frame, paint, w / REFERENCE_PAGE_WIDTH)
                         }
@@ -119,7 +125,9 @@ class CompositionRenderer {
             }
         } }
     }
-    private fun photo(canvas: Canvas, bytes: ByteArray?, rect: Rect, crop: PlacementCrop, frame: FrameStyle, paint: Paint, unit: Float = 1f) {
+    /** [sticker], when given, is the photo element whose sticker effects go behind it. */
+    private fun photo(canvas: Canvas, bytes: ByteArray?, rect: Rect, crop: PlacementCrop, frame: FrameStyle, paint: Paint, unit: Float = 1f,
+        sticker: CompositionElement.Photo? = null) {
         if (bytes == null) {
             // Only a preview gets here without the media: exports are strict and fail earlier. The
             // place stays marked, without text — the stage is what says what is missing.
@@ -130,6 +138,18 @@ class CompositionRenderer {
         val checkpoint = if (alpha < 255) Paint().use { layer -> layer.alpha = alpha; canvas.saveLayer(null, layer) } else canvas.save()
         paint.alpha = 255
         drawContent(canvas, rect) { drawCompositionMediaBackground(frame, unit) }
+        if (sticker != null && !sticker.sticker.isEmpty) {
+            // By the array itself: a video's frames reuse the same one, so its silhouette is read once.
+            val alpha = synchronized(silhouettes) {
+                silhouettes.getOrPut(bytes) { Silhouette(decodePixelsReduced(bytes, STICKER_ALPHA_EDGE)?.let(::stickerAlphaOf)) }
+            }.alpha
+            alpha?.let { StickerLayerCache.layer(it, rect.width, rect.height, crop, sticker.sticker, unit) }?.let { layer ->
+                val transform = sticker.transform
+                drawContent(canvas, rect) {
+                    drawStickerEffects(layer, sticker.sticker, unit, transform.rotationDegrees, transform.mirrorHorizontal, transform.mirrorVertical)
+                }
+            }
+        }
         Image.makeFromEncoded(bytes).use { image ->
             canvas.save()
             canvas.clipPath(mediaCutoutPath(frame, Size(rect.width, rect.height)).asDesktopPath())

@@ -104,6 +104,8 @@ class SyncEngine(
         ProjectSync(database, translator, hashes, texts, now),
         // Last: it depends on nothing, and a backend that does not know it yet only fails this one.
         BuiltInRecipeMarkSync(database),
+        // After the marks for the same reason: a backend without the table only fails this one.
+        RecipeVersionSync(database),
     )
     private val mutableStatus = MutableStateFlow(SyncStatus())
     val status: StateFlow<SyncStatus> = mutableStatus.asStateFlow()

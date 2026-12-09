@@ -114,3 +114,18 @@ actual val SaveToDeviceLabel: StringResource get() = Res.string.editor_save_as
 actual fun rememberEditedShare(): eu.studio742.imago.feature.library.SelectionShare? = null
 
 actual fun Modifier.excludeSystemGestures(): Modifier = this
+
+/** The library selection's batch on the desktop: an editor with no screen for each photo, as [editorViewModel] builds one. */
+fun desktopBatchEditing(
+    graph: eu.studio742.imago.core.data.DesktopDataGraph,
+    generatedMaskTools: GeneratedMaskTools,
+): eu.studio742.imago.feature.library.BatchEditing = EditorBatchEditing(
+    newEditor = {
+        EditorViewModel(PlatformContext.INSTANCE, graph.recipes, graph.savedRecipes, graph.derivedAssets,
+            graph.configuration, graph.api, DesktopEditorExporter(graph.library), graph.library, generatedMaskTools)
+    },
+    savedRecipes = graph.savedRecipes,
+    configuration = graph.configuration,
+    context = PlatformContext.INSTANCE,
+    immichApi = graph.api,
+)

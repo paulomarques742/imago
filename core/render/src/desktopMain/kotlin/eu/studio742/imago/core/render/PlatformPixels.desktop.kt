@@ -17,6 +17,10 @@ actual fun createPhotoTempFile(context: coil3.PlatformContext): File = File.crea
 actual fun coil3.Bitmap.asComposeImage(): ImageBitmap = asComposeImageBitmap()
 
 /** Skia applies the EXIF orientation when decoding. */
+actual fun PixelBuffer.encodePng(): ByteArray = Image.makeFromBitmap(toSkiaBitmap()).use { image ->
+    checkNotNull(image.encodeToData(org.jetbrains.skia.EncodedImageFormat.PNG)) { "Could not encode the PNG." }.bytes
+}
+
 actual fun decodePixels(bytes: ByteArray): PixelBuffer? = runCatching {
     Image.makeFromEncoded(bytes).use { image -> Bitmap.makeFromImage(image).toPixelBuffer() }
 }.getOrNull()

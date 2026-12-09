@@ -23,6 +23,9 @@ expect fun createPhotoTempFile(context: coil3.PlatformContext): File
 /** The same pixels, for Compose to draw — not a copy. */
 expect fun coil3.Bitmap.asComposeImage(): ImageBitmap
 
+/** The pixels as a PNG, alpha included and not premultiplied. */
+expect fun PixelBuffer.encodePng(): ByteArray
+
 /** An encoded image (JPEG, PNG, WebP) as pixels, or null if it cannot be read. */
 expect fun decodePixels(bytes: ByteArray): PixelBuffer?
 

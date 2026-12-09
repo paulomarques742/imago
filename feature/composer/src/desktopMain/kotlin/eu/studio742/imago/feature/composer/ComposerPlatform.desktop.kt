@@ -1,5 +1,6 @@
 package eu.studio742.imago.feature.composer
 
+import eu.studio742.imago.feature.editor.renderJpegOnce
 import org.jetbrains.compose.resources.stringResource
 import eu.studio742.imago.feature.composer.resources.*
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +38,20 @@ actual fun composerEditorViewModel(): ComposerEditorViewModel {
         ComposerEditorViewModel(
             graph.compositions, graph.compositionTemplates, graph.compositionMedia, graph.recipes,
             DesktopCompositionExports(graph.compositionMedia), graph.brandKit,
+        )
+    }
+}
+
+@Composable
+actual fun composerCutoutViewModel(): ComposerCutoutViewModel {
+    val tools = eu.studio742.imago.feature.editor.LocalGeneratedMaskTools.current
+    val graph = LocalDesktopDataGraph.current
+    return viewModel {
+        val exporter = eu.studio742.imago.feature.editor.DesktopEditorExporter(graph.library)
+        ComposerCutoutViewModel(
+            tools.source,
+            media = graph.compositionMedia,
+            render = { asset, recipe -> exporter.renderJpegOnce(asset, recipe) {} },
         )
     }
 }

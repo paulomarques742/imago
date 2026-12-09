@@ -7,6 +7,10 @@ import eu.studio742.imago.core.composition.CompositionElement
 @Composable
 expect fun composerEditorViewModel(): ComposerEditorViewModel
 
+/** The background-removal screen's state, with the mask models this build was given. */
+@Composable
+expect fun composerCutoutViewModel(): ComposerCutoutViewModel
+
 @Composable
 expect fun composerHubViewModel(): ComposerHubViewModel
 

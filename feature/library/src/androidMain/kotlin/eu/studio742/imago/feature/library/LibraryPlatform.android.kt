@@ -46,7 +46,8 @@ class HiltLibraryViewModel @Inject constructor(
     device: DeviceLibrary,
     deviceCopies: DeviceCopies,
     rotation: PhotoRotation,
-) : LibraryViewModel(library, recipes, configuration, device, deviceCopies, rotation)
+    batchEditing: BatchEditing,
+) : LibraryViewModel(library, recipes, configuration, device, deviceCopies, rotation, batchEditing)
 
 @HiltViewModel
 class HiltLibrarySettingsViewModel @Inject constructor(

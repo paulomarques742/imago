@@ -10,5 +10,6 @@ object SyncTables {
         "brand_kits" to "updatedAt",
         "composition_projects" to "updatedAt",
         "built_in_recipe_marks" to "updatedAt",
+        "recipe_versions" to "createdAt",
     )
 }

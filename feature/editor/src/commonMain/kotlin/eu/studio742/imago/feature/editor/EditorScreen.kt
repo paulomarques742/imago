@@ -251,10 +251,10 @@ import androidx.compose.foundation.gestures.rememberDraggableState
 private const val MASK_FLASH_MILLIS = 900L
 
 /** How much each accessibility action moves the crop. A coarse step, which is what the finger does not give. */
-private const val CROP_NUDGE = 0.03f
+internal const val CROP_NUDGE = 0.03f
 
 /** The radius within which a touch counts as having grabbed a frame handle. */
-private val CROP_HANDLE_HIT_RADIUS = 28.dp
+internal val CROP_HANDLE_HIT_RADIUS = 28.dp
 
 /**
  * What the chrome takes up at the top and bottom of the editor screen.
@@ -359,7 +359,11 @@ fun EditorRoute(
         onSelectPanel = viewModel::selectPanel,
         onSelectSheet = viewModel::selectSheet,
         onRestoreHistory = viewModel::restoreHistory,
-        onClearHistory = viewModel::clearHistory,
+        onReset = viewModel::reset,
+        canReset = viewModel::canReset,
+        versionActions = remember(viewModel) {
+            VersionActions(viewModel::createVersion, viewModel::renameVersion, viewModel::deleteVersion, viewModel::previewVersion, viewModel::applyVersion)
+        },
         onApplyConflict = viewModel::applyConflictVersion,
         onAdjustment = viewModel::updateAdjustment,
         onAdjustmentFinished = viewModel::finishAdjustment,
@@ -609,7 +613,9 @@ private fun EditorScreen(
     onSelectPanel: (EditorPanel) -> Unit,
     onSelectSheet: (EditorSheet) -> Unit,
     onRestoreHistory: (Int) -> Unit,
-    onClearHistory: () -> Unit,
+    onReset: (ResetTarget) -> Unit,
+    canReset: (ResetTarget) -> Boolean,
+    versionActions: VersionActions,
     onApplyConflict: (Long) -> Unit,
     onAdjustment: (Adjustment, Float) -> Unit,
     onAdjustmentFinished: () -> Unit,
@@ -1256,7 +1262,13 @@ private fun EditorScreen(
                                     imageHeight = state.bitmap.pixelHeight,
                                     rotation = state.recipe.geometry.rotation,
                                     cropRect = state.recipe.geometry.cropRect,
-                                    aspectLock = state.recipe.geometry.aspectLock,
+                                    lockedRatio = lockedCropRatio(
+                                        state.recipe.geometry.aspectLock,
+                                        state.bitmap.pixelWidth,
+                                        state.bitmap.pixelHeight,
+                                        state.recipe.geometry.rotation,
+                                    ),
+                                    aspectLabel = state.recipe.geometry.aspectLock,
                                     transform = cropTransform,
                                     gridDivisions = if (straightening) 9 else 3,
                                     onGestureStart = onCropGestureStart,
@@ -2123,7 +2135,9 @@ private fun EditorScreen(
                         onSelectPanel = onSelectPanel,
                         onSelectSheet = onSelectSheet,
                         onRestoreHistory = onRestoreHistory,
-                        onClearHistory = onClearHistory,
+                        onReset = onReset,
+                        canReset = canReset,
+                        versionActions = versionActions,
                         onApplyConflict = onApplyConflict,
                         onAdjustment = onAdjustment,
                         onAdjustmentFinished = onAdjustmentFinished,
@@ -2687,7 +2701,9 @@ private fun AdjustmentPanel(
     onSelectPanel: (EditorPanel) -> Unit,
     onSelectSheet: (EditorSheet) -> Unit,
     onRestoreHistory: (Int) -> Unit,
-    onClearHistory: () -> Unit,
+    onReset: (ResetTarget) -> Unit,
+    canReset: (ResetTarget) -> Boolean,
+    versionActions: VersionActions,
     onApplyConflict: (Long) -> Unit,
     onAdjustment: (Adjustment, Float) -> Unit,
     onAdjustmentFinished: () -> Unit,
@@ -2893,9 +2909,15 @@ private fun AdjustmentPanel(
                     entries = state.history,
                     currentIndex = state.historyIndex,
                     onRestore = onRestoreHistory,
-                    onClearAll = onClearHistory,
+                    onReset = onReset,
+                    canReset = canReset,
                     conflicts = state.conflicts,
                     onApplyConflict = onApplyConflict,
+                    versions = if (state.versionsAvailable) {
+                        VersionsTab(state.asset?.id, state.versions, state.previewVersionId, versionActions)
+                    } else {
+                        null
+                    },
                 )
                 EditorSheet.MASKS -> {
                     ToolCategoryBar(
@@ -3706,12 +3728,15 @@ internal fun Density.curvePlot(width: Float, height: Float): CurvePlot {
  * the photo when there is zoom.
  */
 @Composable
-private fun CropOverlay(
+internal fun CropOverlay(
     imageWidth: Int,
     imageHeight: Int,
     rotation: Int,
     cropRect: CropRect,
-    aspectLock: String?,
+    /** The frame's width over its height in pixels, when it is held to one. */
+    lockedRatio: Float?,
+    /** How the held ratio is named to TalkBack; `null` when the frame is free. */
+    aspectLabel: String?,
     transform: PhotoTransform,
     gridDivisions: Int,
     onGestureStart: () -> Unit,
@@ -3722,9 +3747,7 @@ private fun CropOverlay(
     val cropLine = ImagoUi.colors.onImage
     val cropShade = ImagoUi.colors.imageShade.copy(alpha = 0.62f)
     val currentCrop by rememberUpdatedState(cropRect)
-    val lockedRatio by rememberUpdatedState(
-        lockedCropRatio(aspectLock, imageWidth, imageHeight, rotation),
-    )
+    val currentLockedRatio by rememberUpdatedState(lockedRatio)
     val imageRatio = orientedImageRatio(imageWidth, imageHeight, rotation)
     val quarterTurns = ((rotation % 360) + 360) % 360 / 90
     val density = LocalDensity.current
@@ -3735,7 +3758,7 @@ private fun CropOverlay(
 
     fun nudge(handle: CropHandle, dx: Float, dy: Float) {
         onGestureStart()
-        onCropRectChange(currentCrop.dragged(handle, dx, dy, lockedRatio, imageRatio))
+        onCropRectChange(currentCrop.dragged(handle, dx, dy, currentLockedRatio, imageRatio))
         onGestureFinished()
     }
 
@@ -3750,7 +3773,7 @@ private fun CropOverlay(
     Canvas(
         modifier = modifier.semantics {
             contentDescription = frameDescription
-            stateDescription = aspectLock ?: freeAspect
+            stateDescription = aspectLabel ?: freeAspect
             // Neither the pinch nor the drag exist for TalkBack users, and the inside of the frame no
             // longer moves it — without these actions crop would stop being reachable.
             customActions = listOf(
@@ -3839,7 +3862,7 @@ private fun CropOverlay(
  * the moment dragging moves the photo, moving the frame by its middle would be asking two things of
  * the same touch. Whoever needs that has the accessibility actions.
  */
-private fun hitCropHandle(frame: CropFrame, position: Offset, radius: Float): CropHandle? {
+internal fun hitCropHandle(frame: CropFrame, position: Offset, radius: Float): CropHandle? {
     val nearLeft = kotlin.math.abs(position.x - frame.left) <= radius
     val nearRight = kotlin.math.abs(position.x - frame.right) <= radius
     val nearTop = kotlin.math.abs(position.y - frame.top) <= radius

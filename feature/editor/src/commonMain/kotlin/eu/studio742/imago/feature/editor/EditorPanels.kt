@@ -1,5 +1,11 @@
 package eu.studio742.imago.feature.editor
 
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
 import java.time.format.FormatStyle
 import eu.studio742.imago.core.designsystem.i18n.resolve
 import eu.studio742.imago.core.designsystem.i18n.LocalAppLocale
@@ -93,10 +99,14 @@ fun HistoryPanel(
     entries: List<HistoryEntry>,
     currentIndex: Int,
     onRestore: (Int) -> Unit,
-    onClearAll: () -> Unit,
+    onReset: (ResetTarget) -> Unit,
+    canReset: (ResetTarget) -> Boolean,
     conflicts: List<eu.studio742.imago.core.model.RecipeConflictVersion> = emptyList(),
     onApplyConflict: (Long) -> Unit = {},
+    /** The photo's versions, in a tab beside the history; null where there are none to keep. */
+    versions: VersionsTab? = null,
 ) {
+    var showingVersions by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier
@@ -110,15 +120,31 @@ fun HistoryPanel(
                 tint = ImagoUi.colors.secondaryText,
                 modifier = Modifier.size(ImagoSizes.IconDefault),
             )
-            Text(
-                text = stringResource(Res.string.editor_history),
-                style = MaterialTheme.typography.titleMedium,
-                color = ImagoUi.colors.text,
-                modifier = Modifier.weight(1f).padding(start = ImagoSpacing.Sm),
-            )
-            TextButton(onClick = onClearAll, enabled = entries.size > 1) {
-                Text(stringResource(Res.string.editor_clear_all), color = ImagoUi.colors.danger)
+            if (versions == null) {
+                Text(
+                    text = stringResource(Res.string.editor_history),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = ImagoUi.colors.text,
+                    modifier = Modifier.weight(1f).padding(start = ImagoSpacing.Sm),
+                )
+            } else {
+                eu.studio742.imago.core.designsystem.ImagoTabRow(
+                    options = listOf(false, true),
+                    selected = showingVersions,
+                    label = { stringResource(if (it) Res.string.editor_versions else Res.string.editor_history) },
+                    onSelect = { showingVersions = it },
+                    modifier = Modifier.weight(1f),
+                )
             }
+            if (versions != null && showingVersions) {
+                CreateVersionButton(versions.versions, versions.actions)
+            } else {
+                ResetMenu(onReset = onReset, canReset = canReset)
+            }
+        }
+        if (versions != null && showingVersions) {
+            VersionsList(versions.assetId, versions.versions, versions.previewId, versions.actions)
+            return@Column
         }
         // Other devices' versions stay at the top, apart from the undo path.
         conflicts.forEach { version ->
@@ -157,6 +183,51 @@ fun HistoryPanel(
                     isFirst = index == entries.lastIndex,
                     isLast = index == 0,
                     onClick = { onRestore(index) },
+                )
+            }
+        }
+    }
+}
+
+/** What the history's Versions tab shows and does. */
+class VersionsTab(
+    val assetId: String?,
+    val versions: List<eu.studio742.imago.core.model.RecipeVersion>,
+    val previewId: String?,
+    val actions: VersionActions,
+)
+
+/** Lightroom's Reset: all of it, the adjustments only, or back to how the photo opened. */
+@Composable
+private fun ResetMenu(onReset: (ResetTarget) -> Unit, canReset: (ResetTarget) -> Boolean) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        TextButton(onClick = { open = true }) {
+            Text(stringResource(Res.string.editor_reset), color = ImagoUi.colors.danger)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            ResetTarget.entries.forEach { target ->
+                val (title, body) = when (target) {
+                    ResetTarget.ALL -> Res.string.editor_reset_all to Res.string.editor_reset_all_body
+                    ResetTarget.ADJUSTMENTS -> Res.string.editor_reset_adjustments to Res.string.editor_reset_adjustments_body
+                    ResetTarget.TO_OPEN -> Res.string.editor_reset_to_open to Res.string.editor_reset_to_open_body
+                }
+                DropdownMenuItem(
+                    text = {
+                        Column {
+                            Text(stringResource(title), style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                stringResource(body),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = ImagoUi.colors.tertiaryText,
+                            )
+                        }
+                    },
+                    enabled = canReset(target),
+                    onClick = {
+                        open = false
+                        onReset(target)
+                    },
                 )
             }
         }
@@ -334,7 +405,7 @@ private fun HistoryIcon.vector(): ImageVector = when (this) {
 
 /** "Today, 18:42" while it is today; from then on, the day too. The day and the time come from the language. */
 @Composable
-private fun formatHistoryTime(value: String): String {
+internal fun formatHistoryTime(value: String): String {
     val today = stringResource(Res.string.editor_today_at, "%s")
     val datePattern = stringResource(Res.string.editor_history_date_pattern)
     val locale = LocalAppLocale.current

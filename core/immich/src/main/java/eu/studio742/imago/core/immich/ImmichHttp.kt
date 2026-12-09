@@ -13,6 +13,9 @@ object ImmichHttp {
     /** What each address needs besides the API key; the client built with [withConnectionProfiles] reads it. */
     val profiles = ConnectionProfileRegistry()
 
+    /** What limits the size of an upload through each address; the client built with [withConnectionProfiles] learns it. */
+    val uploadLimits = UploadLimits()
+
     @Volatile
     var client: OkHttpClient = OkHttpClient()
         private set

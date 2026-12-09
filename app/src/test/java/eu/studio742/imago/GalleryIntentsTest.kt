@@ -54,6 +54,13 @@ class GalleryIntentsTest {
         )
     }
 
+    // Contacts apps send it after a photo is picked; without an answer they fail with "no app found".
+    @Test
+    fun cropRequestsReachTheCropScreen() {
+        assertEquals(listOf(".CropActivity"), filters.resolve("com.android.camera.action.CROP", scheme = "content", type = "image/jpeg"))
+        assertEquals(emptyList<String>(), filters.resolve("com.android.camera.action.CROP", scheme = "content", type = "video/mp4"))
+    }
+
     @Test
     fun theAccountLinkIsNotMistakenForAPhoto() {
         assertEquals(

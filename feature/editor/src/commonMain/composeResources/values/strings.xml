@@ -134,7 +134,34 @@
     <string name="editor_hue_sat_value">Hue %1$s · Sat %2$s</string>
     <string name="editor_wheel_description">%1$s wheel: hue %2$s, saturation %3$s</string>
     <string name="editor_history">History</string>
-    <string name="editor_clear_all">Clear all</string>
+    <string name="editor_versions">Versions</string>
+    <string name="editor_photo_version_create">Create version</string>
+    <string name="editor_photo_version_create_title">New version</string>
+    <string name="editor_photo_version_default_name">Version %1$d</string>
+    <string name="editor_photo_version_create_confirm">Create</string>
+    <string name="editor_photo_version_rename">Rename</string>
+    <string name="editor_photo_version_rename_title">Rename version</string>
+    <string name="editor_photo_version_delete">Delete</string>
+    <string name="editor_photo_version_apply">Apply</string>
+    <string name="editor_photo_version_more">More options for this version</string>
+    <string name="editor_photo_versions_named">Named</string>
+    <string name="editor_photo_versions_automatic">Automatic</string>
+    <string name="editor_photo_versions_empty">No versions yet. Create one to come back to this edit whenever you want.</string>
+    <string name="editor_photo_versions_automatic_note">Kept on their own before a batch, a recipe, a paste or a reset. The oldest go after 20.</string>
+    <string name="editor_photo_version_created">Version created</string>
+    <string name="editor_photo_version_failed">The version could not be kept</string>
+    <string name="editor_photo_version_before_batch">Before a batch</string>
+    <string name="editor_photo_version_before_recipe">Before a recipe</string>
+    <string name="editor_photo_version_before_paste">Before pasting</string>
+    <string name="editor_photo_version_before_reset">Before a reset</string>
+    <string name="editor_history_photo_version_applied">Version applied</string>
+    <string name="editor_history_reset">Reset</string>
+    <string name="editor_reset_all">All</string>
+    <string name="editor_reset_all_body">Back to the original, crop included</string>
+    <string name="editor_reset_adjustments">Adjustments</string>
+    <string name="editor_reset_adjustments_body">Keeps the crop and the geometry</string>
+    <string name="editor_reset_to_open">To open</string>
+    <string name="editor_reset_to_open_body">As the photo was when it was opened</string>
     <string name="editor_history_empty">No changes to this photo yet.</string>
     <string name="editor_conflict_version">Version from %1$s · %2$s</string>
     <string name="editor_conflict_hint">Lost a conflict · tap to apply</string>
@@ -380,13 +407,14 @@
     <string name="editor_phase_preparing">Preparing the export…</string>
     <string name="editor_export_failed">Couldn’t export the photo.</string>
     <string name="photo_export_notification_channel">Photo exports</string>
-    <string name="photo_export_notification_title">Exporting the photo</string>
-    <string name="photo_export_notification_done">Photo exported</string>
+    <string name="photo_export_notification_title">Exporting</string>
+    <string name="photo_export_notification_done">Export finished</string>
     <string name="editor_history_version_from">Version from %1$s</string>
     <string name="editor_history_recovered_conflict">Recovered from a conflict</string>
     <string name="editor_version_applied">Version from %1$s applied.</string>
     <string name="editor_history_recipe">Recipe</string>
     <string name="editor_history_recipe_applied">Recipe applied</string>
+    <string name="editor_history_batch">Applied to a selection</string>
     <string name="editor_masks_max">You can have at most %1$s masks per photo.</string>
     <string name="editor_history_mask_created">Created</string>
     <string name="editor_history_mask_removed">Removed</string>
@@ -683,4 +711,28 @@
     <string name="editor_recipe_link_images_on">The link’s page shows a before and an after.</string>
     <string name="editor_recipe_link_images_hidden">The images on the link’s page were hidden after reports. Sending new ones shows them again, unless they were hidden for good.</string>
     <string name="editor_gallery_error_images_blocked">The images of this link were hidden and can’t be replaced.</string>
+    <!-- Exporting many photos at once from the library's selection -->
+    <plurals name="editor_batch_exporting">
+        <item quantity="one">Exporting %1$d of %2$d…</item>
+        <item quantity="other">Exporting %1$d of %2$d…</item>
+    </plurals>
+    <plurals name="editor_batch_exported">
+        <item quantity="one">%1$d photo sent to Immich.</item>
+        <item quantity="other">%1$d photos sent to Immich.</item>
+    </plurals>
+    <plurals name="editor_batch_exported_apart">
+        <item quantity="one">%1$d couldn’t be stacked with its original; search for it by name in Immich.</item>
+        <item quantity="other">%1$d couldn’t be stacked with their originals; search for them by name in Immich.</item>
+    </plurals>
+    <plurals name="editor_batch_export_failed">
+        <item quantity="one">%1$d couldn’t be sent.</item>
+        <item quantity="other">%1$d couldn’t be sent.</item>
+    </plurals>
+    <!-- Cropping a photo for another app that asked for it: a contact's picture, a profile photo. -->
+    <string name="crop_for_app_title">Crop photo</string>
+    <string name="crop_for_app_for">For %1$s</string>
+    <string name="crop_for_app_done">Done</string>
+    <string name="crop_for_app_locked">Fixed aspect ratio</string>
+    <string name="crop_for_app_failed">The cropped photo couldn’t be handed back.</string>
+    <string name="crop_for_app_close">Close</string>
 </resources>

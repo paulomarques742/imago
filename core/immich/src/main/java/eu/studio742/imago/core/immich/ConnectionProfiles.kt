@@ -156,7 +156,12 @@ internal class AnyOfTrustManager(private val managers: List<javax.net.ssl.X509Tr
 fun OkHttpClient.Builder.withConnectionProfiles(
     registry: ConnectionProfileRegistry = ImmichHttp.profiles,
     trustManager: javax.net.ssl.X509TrustManager = platformTrustManager(),
+    uploadLimits: UploadLimits = ImmichHttp.uploadLimits,
 ): OkHttpClient.Builder {
     val context = javax.net.ssl.SSLContext.getInstance("TLS").apply { init(arrayOf(ProfileKeyManager(registry)), arrayOf(trustManager), null) }
-    return sslSocketFactory(context.socketFactory, trustManager).addNetworkInterceptor(ConnectionProfileInterceptor(registry))
+    // A network interceptor: the address probe drops the application ones, and it is the probe that
+    // first sees what answers at each address.
+    return sslSocketFactory(context.socketFactory, trustManager)
+        .addNetworkInterceptor(ConnectionProfileInterceptor(registry))
+        .addNetworkInterceptor(uploadLimits.Observer())
 }

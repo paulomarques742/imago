@@ -13,7 +13,7 @@ import java.time.Instant
 import java.util.concurrent.CancellationException
 import javax.net.ssl.SSLException
 
-enum class DiagnosticArea { APP, IMMICH, IMAGE, VIDEO, INTERFACE, EXPORT, SYNC, COMMUNITY, EDITOR, ACCOUNT }
+enum class DiagnosticArea { APP, IMMICH, IMAGE, VIDEO, INTERFACE, EXPORT, SYNC, COMMUNITY, EDITOR, ACCOUNT, IMPORT }
 enum class DiagnosticOutcome { START, SUCCESS, HTTP_ERROR, DNS, TIMEOUT, TLS, CONNECTION, PERMISSION, INVALID_RESPONSE, CANCELLED, FAILURE, CRASH, OUT_OF_MEMORY, FILE_UNAVAILABLE, STORAGE }
 enum class DiagnosticTransport { UNKNOWN, OFFLINE, WIFI, CELLULAR, ETHERNET, VPN, OTHER }
 enum class DiagnosticAccess { UNKNOWN, LOCAL_NETWORK, DIRECT_REMOTE, REVERSE_PROXY, VPN, TUNNEL }
@@ -97,6 +97,17 @@ enum class DiagnosticOperation {
     VIDEO_EDIT_DOWNLOAD, VIDEO_EDIT_CUT, VIDEO_EDIT_SAVE, VIDEO_EDIT_UPLOAD,
     /** The manifest and the weights of a mask model, from the public bucket. */
     MASK_MODEL,
+    /**
+     * Importing from a camera, a card or a disk: reading the source, copying to the device, the
+     * SHA-1, asking the server what it has, the upload, and asking again to confirm it arrived.
+     */
+    IMPORT_READ, IMPORT_COPY, IMPORT_HASH, IMPORT_CHECK, IMPORT_UPLOAD, IMPORT_CONFIRM,
+    /** Putting the imported files in the album the person chose, or creating it. */
+    IMPORT_ALBUM,
+    /** Stacking the RAW and the JPEG of each shot. */
+    IMPORT_STACK,
+    /** Taking out of the server's trash the files an import found there. */
+    IMPORT_RESTORE,
 }
 
 fun diagnosticOutcome(error: Throwable): DiagnosticOutcome {

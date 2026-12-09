@@ -20,6 +20,7 @@ import eu.studio742.imago.core.data.db.BrandKitEntity
 import eu.studio742.imago.core.data.db.BuiltInRecipeMarkEntity
 import eu.studio742.imago.core.data.db.CompositionTemplateEntity
 import eu.studio742.imago.core.data.db.ImmichRoomDatabase
+import eu.studio742.imago.core.data.db.RecipeVersionEntity
 import eu.studio742.imago.core.data.db.SavedRecipeEntity
 import eu.studio742.imago.core.data.db.SyncState
 import eu.studio742.imago.core.model.GLOBAL_LIBRARY_ID
@@ -92,6 +93,39 @@ class SyncEngineTest {
         val received = database.builtInRecipeMarkDao().getAny("built-in-dramatic")!!
         assertFalse(received.isFavorite)
         assertEquals("2026-09-16T09:00:00Z", received.usedAt)
+        assertFalse(received.sync.dirty)
+    }
+
+    @Test
+    fun `a photo's versions go up by the original's SHA-1, and the ones from another device arrive`() = runBlocking {
+        server.signIn()
+        val sha1 = "b".repeat(40)
+        database.recipeVersionDao().upsert(
+            RecipeVersionEntity(sha1, "v1", "Warm", automatic = false, reason = null, recipeJson = """{"tone":{"exposure":0.5}}""",
+                createdAt = "2026-12-04T10:00:00Z", sync = dirty("2026-12-04T10:00:00Z")),
+        )
+        server.store(
+            SyncEntity.RECIPE_VERSION, "$sha1/v2",
+            buildJsonObject {
+                put("id", JsonPrimitive("v2"))
+                put("automatic", JsonPrimitive(true))
+                put("reason", JsonPrimitive("BATCH"))
+                put("recipe", buildJsonObject { put("assetId", JsonPrimitive("")) })
+                put("createdAt", JsonPrimitive("2026-12-04T09:00:00Z"))
+            },
+            "2026-12-04T09:00:00Z", DEVICE_B,
+        )
+
+        assertTrue(engine.syncNow())
+
+        val sent = server.row(SyncEntity.RECIPE_VERSION, "$sha1/v1")!!
+        assertEquals("Warm", sent.payload.string("name"))
+        assertEquals("""{"tone":{"exposure":0.5}}""", sent.payload["recipe"].toString())
+        assertFalse(database.recipeVersionDao().getAny(sha1, "v1")!!.sync.dirty)
+        val received = database.recipeVersionDao().getAny(sha1, "v2")!!
+        assertTrue(received.automatic)
+        assertEquals("BATCH", received.reason)
+        assertNull(received.name)
         assertFalse(received.sync.dirty)
     }
 

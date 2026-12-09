@@ -97,6 +97,11 @@ import eu.studio742.imago.core.model.EditRecipe
 const val MAX_FRAME_CORNER = .5f
 const val MAX_FRAME_BORDER = 120f
 const val MAX_FRAME_SHADOW = 48f
+const val MAX_STICKER_OUTLINE = 48f
+const val MAX_STICKER_BLUR = 64f
+const val MAX_STICKER_SHADOW_DISTANCE = 64f
+const val MIN_STICKER_GLOW_STRENGTH = .2f
+const val MAX_STICKER_GLOW_STRENGTH = 3f
 const val MIN_TEXT_SIZE = 8f
 const val MAX_TEXT_SIZE = 240f
 const val DEFAULT_TEXT_SIZE = 48f
@@ -840,6 +845,38 @@ open class ComposerEditorViewModel(
         notice(uiText(Res.string.composer_photo_added_to_logos))
     }
 
+    /**
+     * Swaps photo [elementId] for the sticker cut from it, in one undoable edit. The sticker sits over the
+     * part of the photo it came from ([stickerTransform]) and keeps the element's id, layer, group, pages and
+     * opacity; it is a photo of its own now, with no recipe and no framing, unlocked.
+     */
+    fun replaceWithSticker(elementId: String, sticker: AppliedSticker) {
+        val project = requireProject()
+        val photo = project.elements.firstOrNull { it.id == elementId } as? CompositionElement.Photo ?: return
+        val now = Instant.now().toString()
+        val transform = stickerTransform(photo.transform, photo.crop, sticker.photoAspect, project.format.aspectRatio, sticker.bounds)
+        commitDiscrete {
+            project.copy(elements = project.elements.map { element ->
+                if (element.id != elementId) element else CompositionElement.Photo(
+                    id = photo.id,
+                    transform = transform,
+                    zIndex = photo.zIndex,
+                    media = sticker.media,
+                    recipe = PhotoRecipeSnapshot(EditRecipe(
+                        assetId = sticker.media.assetId,
+                        originalChecksum = sticker.media.checksum,
+                        createdAt = now,
+                        updatedAt = now,
+                    )),
+                    groupId = photo.groupId,
+                    visible = photo.visible,
+                    repeatOnPages = photo.repeatOnPages,
+                )
+            })
+        }
+        selectElement(elementId)
+    }
+
     fun addBrandLogo(reference: MediaReference) {
         val project = requireProject()
         val id = UUID.randomUUID().toString()
@@ -1095,6 +1132,21 @@ open class ComposerEditorViewModel(
     fun setFrameCorner(value: Float) = mutateFrame { it.copy(cornerRadius = value.coerceIn(0f, MAX_FRAME_CORNER)) }
     fun setFrameBorder(value: Float) = mutateFrame { it.copy(borderWidth = value.coerceIn(0f, MAX_FRAME_BORDER)) }
     fun setFrameShadow(value: Float) = mutateFrame { it.copy(shadowRadius = value.coerceIn(0f, MAX_FRAME_SHADOW)) }
+
+    fun setStickerOutline(value: Float) = mutateSticker { it.copy(outlineWidth = value.coerceIn(0f, MAX_STICKER_OUTLINE)) }
+    fun setStickerOutlineColor(argb: Long) = mutateSticker { it.copy(outlineArgb = argb) }
+    fun setStickerSmoothness(value: Float) = mutateSticker { it.copy(smoothness = value.coerceIn(0f, 1f)) }
+    fun setStickerShadow(value: Float) = mutateSticker { it.copy(shadowRadius = value.coerceIn(0f, MAX_STICKER_BLUR)) }
+    fun setStickerShadowDistance(value: Float) = mutateSticker { it.copy(shadowDistance = value.coerceIn(0f, MAX_STICKER_SHADOW_DISTANCE)) }
+    fun setStickerShadowDirection(degrees: Float) = mutateSticker { it.copy(shadowAngleDegrees = degrees.coerceIn(0f, 360f)) }
+    fun setStickerShadowColor(argb: Long) = mutateSticker { it.copy(shadowArgb = argb) }
+    fun setStickerGlow(value: Float) = mutateSticker { it.copy(glowRadius = value.coerceIn(0f, MAX_STICKER_BLUR)) }
+    fun setStickerGlowStrength(value: Float) = mutateSticker { it.copy(glowStrength = value.coerceIn(MIN_STICKER_GLOW_STRENGTH, MAX_STICKER_GLOW_STRENGTH)) }
+    fun setStickerGlowColor(argb: Long) = mutateSticker { it.copy(glowArgb = argb) }
+
+    private fun mutateSticker(block: (StickerEffects) -> StickerEffects) = mutateSelected { element ->
+        if (element is CompositionElement.Photo && !element.locked) element.copy(sticker = block(element.sticker)) else element
+    }
 
     fun setMediaFrameDesign(cutout: MediaCutout, decoration: MediaFrameDecoration) {
         val project = requireProject()

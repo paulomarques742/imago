@@ -139,4 +139,22 @@ class ClientCertificateTest {
         assertFalse(text.contains(password))
         assertFalse(text.contains(Base64.getEncoder().encodeToString(p12()).take(40)))
     }
+
+    @Test
+    fun anImportReachesAServerThatAsksForTheCertificate() = runTest {
+        val address = mtls.url("/").toString()
+        registry.replaceAll(listOf(library(mtls, profile())))
+        repeat(2) { mtls.enqueue(MockResponse().setBody("""{"major":3,"minor":1,"patch":0}""")) }
+        mtls.enqueue(MockResponse().setResponseCode(201).setBody("""{"id":"asset-1","status":"created"}"""))
+
+        val result = OkHttpImmichApi(client).uploadOriginal(
+            eu.studio742.imago.core.model.ImmichConnection(address, "key"),
+            ImmichOriginalUpload("a.jpg", "image/jpeg", 5, "0123abcd", "2026-11-30T09:00:00Z", "2026-11-30T09:00:00Z") {
+                "bytes".byteInputStream()
+            },
+        )
+
+        assertEquals("asset-1", result.assetId)
+    }
+
 }

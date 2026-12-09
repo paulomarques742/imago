@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cameras plugged in by cable: the still image class covers PTP, and the MTP cameras that announce it.
+     Android checks the device's own class and each of its interfaces. -->
+<resources>
+    <usb-device class="6" />
+</resources>

@@ -24,6 +24,7 @@ import eu.studio742.imago.core.data.ConfigurationRepository
 import eu.studio742.imago.core.data.DerivedAssetRepository
 import eu.studio742.imago.core.data.LibraryRepository
 import eu.studio742.imago.feature.library.AssetUiModel
+import eu.studio742.imago.feature.library.BatchEditing
 import eu.studio742.imago.feature.library.DeviceCopies
 import eu.studio742.imago.feature.library.PhotoRotation
 import kotlinx.coroutines.Dispatchers
@@ -86,6 +87,13 @@ class ExporterDeviceCopies @Inject constructor(
             jpeg.delete()
         }
     }
+
+    // The same runner as the editor's export, so the gallery batch keeps going, with its notification,
+    // when the app is left, and never overlaps an export to Immich.
+    override fun runInBackground(
+        work: suspend (onPhase: (UiText) -> Unit) -> UiText?,
+        onResult: (Result<UiText?>) -> Unit,
+    ): Boolean = PhotoExports.start(context, work, onResult)
 }
 
 class HiltPhotoRotation @Inject constructor(
@@ -94,10 +102,32 @@ class HiltPhotoRotation @Inject constructor(
     configuration: ConfigurationRepository,
 ) : PhotoRotation by RecipePhotoRotation(recipes, immichApi, configuration)
 
+/** The library selection's batch: an editor with no screen for each photo, built as the screen's is. */
+class HiltBatchEditing @Inject constructor(
+    @ApplicationContext context: Context,
+    recipes: RecipeRepository,
+    savedRecipes: SavedRecipeRepository,
+    derivedAssets: DerivedAssetRepository,
+    configuration: ConfigurationRepository,
+    immichApi: ImmichApi,
+    exporter: EditorExporter,
+    library: LibraryRepository,
+    generatedMaskTools: GeneratedMaskTools,
+) : BatchEditing by EditorBatchEditing(
+    newEditor = {
+        EditorViewModel(context, recipes, savedRecipes, derivedAssets, configuration, immichApi, exporter, library, generatedMaskTools)
+    },
+    savedRecipes = savedRecipes,
+    configuration = configuration,
+    context = context,
+    immichApi = immichApi,
+)
+
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class EditorBindings {
     @Binds abstract fun photoRotation(implementation: HiltPhotoRotation): PhotoRotation
+    @Binds abstract fun batchEditing(implementation: HiltBatchEditing): BatchEditing
     @Binds abstract fun exporter(implementation: AndroidEditorExporter): EditorExporter
     @Binds abstract fun deviceCopies(implementation: ExporterDeviceCopies): DeviceCopies
 }

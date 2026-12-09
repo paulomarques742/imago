@@ -36,17 +36,30 @@ internal object GeneratedMasks {
             raster.clear()
             return
         }
-        val width = raster.width
-        val height = raster.height
+        val source = DoubleArray(weights.size) { (weights[it].toInt() and 0xff) / 255.0 }
+        val invert = component.shape == MaskShape.BACKGROUND
+        refine(source, generated.width, generated.height, reference) { texel, weight ->
+            raster.set(texel, if (invert) 1f - weight else weight)
+        }
+        raster.markDirty(0, 0, raster.width, raster.height)
+    }
+
+    /**
+     * [source] — weights from 0 to 1 over [sourceWidth] × [sourceHeight], covering the whole photo —
+     * moved onto the edges of [reference], and handed texel by texel, at the reference's resolution, to
+     * [write]. Rows are worked in parallel, so [write] must take any texel from any thread.
+     */
+    fun refine(source: DoubleArray, sourceWidth: Int, sourceHeight: Int, reference: BrushReference, write: (Int, Float) -> Unit) {
+        val width = reference.width
+        val height = reference.height
         val lowWidth = max(1, (width + SUBSAMPLE - 1) / SUBSAMPLE)
         val lowHeight = max(1, (height + SUBSAMPLE - 1) / SUBSAMPLE)
         val radius = max(1, (max(width, height) * RADIUS / SUBSAMPLE).roundToInt())
 
         val guide = lowGuide(reference, width, height, lowWidth, lowHeight)
-        val prior = resample(weights, generated.width, generated.height, lowWidth, lowHeight)
+        val prior = resample(source, sourceWidth, sourceHeight, lowWidth, lowHeight)
         val (a, b) = coefficients(guide, prior, lowWidth, lowHeight, radius)
 
-        val invert = component.shape == MaskShape.BACKGROUND
         IntStream.range(0, height).parallel().forEach { row ->
             val colour = FloatArray(3)
             val sy = ((row + 0.5f) / SUBSAMPLE - 0.5f).coerceIn(0f, (lowHeight - 1).toFloat())
@@ -56,11 +69,9 @@ internal object GeneratedMasks {
                 reference.colour(texel, colour)
                 var q = bilinear(b, lowWidth, lowHeight, sx, sy, 1, 0)
                 for (channel in 0 until 3) q += bilinear(a, lowWidth, lowHeight, sx, sy, 3, channel) * colour[channel]
-                val weight = q.toFloat().coerceIn(0f, 1f)
-                raster.set(texel, if (invert) 1f - weight else weight)
+                write(texel, q.toFloat().coerceIn(0f, 1f))
             }
         }
-        raster.markDirty(0, 0, width, height)
     }
 
     /** The original's colours averaged over each cell of the coefficients' grid. */
@@ -78,9 +89,8 @@ internal object GeneratedMasks {
         return guide
     }
 
-    /** The model's weights (0 to 255) on the coefficients' grid, bilinear, as 0 to 1. */
-    private fun resample(weights: ByteArray, width: Int, height: Int, toWidth: Int, toHeight: Int): DoubleArray {
-        val source = DoubleArray(width * height) { (weights[it].toInt() and 0xff) / 255.0 }
+    /** The weights on the coefficients' grid, bilinear. */
+    private fun resample(source: DoubleArray, width: Int, height: Int, toWidth: Int, toHeight: Int): DoubleArray {
         return DoubleArray(toWidth * toHeight) { index ->
             val sx = ((index % toWidth + 0.5f) * width / toWidth - 0.5f).coerceIn(0f, (width - 1).toFloat())
             val sy = ((index / toWidth + 0.5f) * height / toHeight - 0.5f).coerceIn(0f, (height - 1).toFloat())
@@ -179,4 +189,17 @@ internal object GeneratedMasks {
     }
 
     private val PAIRS = arrayOf(0 to 0, 0 to 1, 0 to 2, 1 to 1, 1 to 2, 2 to 2)
+}
+
+/**
+ * A cut's alpha — [prior], from 0 to 1 over [priorWidth] × [priorHeight], covering the whole of [photo] —
+ * moved onto the photo's own edges at the photo's resolution, by the guided filter the generated masks
+ * use. Where the prior is sure it stays; where it hesitated, the photo's colours decide.
+ */
+fun refineAlpha(prior: FloatArray, priorWidth: Int, priorHeight: Int, photo: PixelBuffer): FloatArray {
+    require(prior.size == priorWidth * priorHeight) { "The alpha does not match ${priorWidth}x$priorHeight" }
+    val out = FloatArray(photo.width * photo.height)
+    val source = DoubleArray(prior.size) { prior[it].toDouble() }
+    GeneratedMasks.refine(source, priorWidth, priorHeight, BrushReference.exact(photo)) { texel, weight -> out[texel] = weight }
+    return out
 }

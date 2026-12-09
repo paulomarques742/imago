@@ -36,6 +36,7 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -43,11 +44,22 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.cancel
+import eu.studio742.imago.core.data.BatchStep
+import eu.studio742.imago.core.model.AssetReference
+import eu.studio742.imago.core.model.OPENED_LIBRARY_ID
+import eu.studio742.imago.core.model.forVersion
+import eu.studio742.imago.core.model.VersionReason
+import eu.studio742.imago.core.model.RecipeVersion
 import eu.studio742.imago.core.data.ConfigurationRepository
 import eu.studio742.imago.core.data.DerivedAssetRepository
 import eu.studio742.imago.core.data.RecipeRepository
 import eu.studio742.imago.core.data.SavedRecipeRepository
+import eu.studio742.imago.feature.library.CopiedEdit
+import eu.studio742.imago.feature.library.CopiedEdits
+import eu.studio742.imago.feature.library.ImmichExportOutcome
 import eu.studio742.imago.core.data.lookFingerprint
 import eu.studio742.imago.core.model.BUILT_IN_RECIPES
 import eu.studio742.imago.core.model.BuiltInRecipeMark
@@ -642,6 +654,13 @@ data class EditorUiState(
     val recipeNotice: UiText? = null,
     /** The versions of this photo that lost conflicts with other devices. */
     val conflicts: List<RecipeConflictVersion> = emptyList(),
+    /** The versions kept of this photo's edit, the most recent first. */
+    val versions: List<RecipeVersion> = emptyList(),
+    /** A photo of a library, whose versions can be kept: not a recipe, a composition or an opened file. */
+    val versionsAvailable: Boolean = false,
+    /** The version shown on the stage while the person looks at it, before applying it. */
+    val previewVersionId: String? = null,
+    val previewRecipe: EditRecipe? = null,
     /**
      * The saved recipe was made by a newer version of the app: it is not shown with the old pipeline
      * and is not saved over.
@@ -685,7 +704,8 @@ data class EditorUiState(
      * can show — a brush has no outline, and the first strokes would otherwise paint invisibly.
      */
     val renderParameters: RenderParameters
-        get() = recipe?.toRenderParameters(showMask = selectedMaskId.takeIf { isMaskEditing }) ?: RenderParameters()
+        get() = (previewRecipe ?: recipe)?.toRenderParameters(showMask = selectedMaskId.takeIf { isMaskEditing && previewRecipe == null })
+            ?: RenderParameters()
 
     /** The open mask's selected shape is a range: one finger on the photo samples it. */
     val isSamplingRange: Boolean
@@ -886,7 +906,6 @@ open class EditorViewModel(
     private var activeTarget: PhotoEditTarget? = null
     /** The recipe editor's session, kept apart from [activeTarget] so that swapping the sample keeps it. */
     private var recipeSessionKey: String? = null
-    private var copiedRecipe: EditRecipe? = null
 
     /** Only a photo's own edits go to the photo's record; a composition and a recipe keep theirs elsewhere. */
     private val persistsToPhoto: Boolean get() = activeTarget is PhotoEditTarget.Asset
@@ -902,11 +921,24 @@ open class EditorViewModel(
         ) : PendingChange
     }
 
-    private var copiedParts: Set<RecipePart> = RecipePart.LOOK
+    /** Finding an Auto white balance for a recipe being applied: the batch waits for it. */
+    private var reusableJob: Job? = null
+
+    /** The photo opened with generated shapes still to make: what the batch's export makes is then saved. */
+    private var openedWithoutMasks = false
+
+    private var versionsJob: Job? = null
+
+    /** The recipe the photo had when it was opened: where the history's "Reset · To open" goes. */
+    private var openedRecipe: EditRecipe? = null
 
     init {
         mutableState.update { it.copy(recipeParts = configuration.rememberedRecipeParts()) }
         refreshSavedRecipes()
+        // The copied edit is the app's: the library's selection can copy one while this is open on the desktop.
+        viewModelScope.launch {
+            CopiedEdits.edit.collect { copied -> mutableState.update { it.copy(canPasteRecipe = copied != null) } }
+        }
     }
 
     fun open(target: PhotoEditTarget) {
@@ -928,6 +960,7 @@ open class EditorViewModel(
         recipeSessionKey = (target as? PhotoEditTarget.Recipe)?.source?.key
         loadJob?.cancel()
         conflictsJob?.cancel()
+        versionsJob?.cancel()
         saveJob?.cancel()
         flushGeometryMirror()
         mirroredGeometry = null
@@ -940,7 +973,7 @@ open class EditorViewModel(
             isLoading = true,
             savedRecipes = retained.savedRecipes,
             builtInMarks = retained.builtInMarks,
-            canPasteRecipe = copiedRecipe != null,
+            canPasteRecipe = CopiedEdits.edit.value != null,
             recipeParts = retained.recipeParts,
             isRecipeLibraryLoading = retained.isRecipeLibraryLoading,
             recipeNotice = retained.recipeNotice,
@@ -957,6 +990,9 @@ open class EditorViewModel(
             }
         }
         loadJob = viewModelScope.launch {
+            // A batch from the library left a step back on this photo: the history starts before it.
+            var batchStep: BatchStep? = null
+            var batchZero: EditRecipe? = null
             runCatching {
                 coroutineScope {
                     val stored = async {
@@ -1009,25 +1045,55 @@ open class EditorViewModel(
                     } else {
                         recipe
                     }
-                    Triple(loaded, if (loaded.raw != null) shown.developedAsRaw(rendering.await(), loaded.rawExposure) else shown,
-                        storedRecipe != null)
+                    suspend fun developed(recipe: EditRecipe) =
+                        if (loaded.raw != null) recipe.developedAsRaw(rendering.await(), loaded.rawExposure) else recipe
+                    if (target is PhotoEditTarget.Asset && storedRecipe != null) {
+                        // Only while the photo still has what the batch saved: an edit since, here or on
+                        // another device, is a newer starting point.
+                        batchStep = runCatching { recipes.batchStep(asset.id) }.getOrNull()?.takeIf { it.after == fromStore }
+                        batchZero = batchStep?.let { step ->
+                            developed(step.before?.takeIf { it.belongsTo(asset) }?.openedForEditing() ?: EditRecipe(
+                                assetId = asset.id,
+                                originalChecksum = asset.checksum,
+                                createdAt = now,
+                                updatedAt = now,
+                            ))
+                        }
+                    }
+                    Triple(loaded, developed(shown), storedRecipe != null)
                 }
             }.onSuccess { (bitmap, recipe, existed) ->
                 shouldPersist = target is PhotoEditTarget.Asset && existed
                 developedSource = DevelopedSource.of(recipe)
                 // The recipe the photo opens with is the history's zero point, whether or not it has
                 // adjustments from an earlier session: this is where "Delete all" goes back to.
+                openedRecipe = recipe
+                val step = batchStep
+                val zeroExisted = if (step != null) step.before != null else existed
                 history.reset(
                     HistoryEntry(
                         id = "original",
                         label = uiText(Res.string.editor_original),
-                        detail = uiText(if (existed) Res.string.editor_history_saved_recipe else Res.string.editor_history_no_adjustments),
+                        detail = uiText(if (zeroExisted) Res.string.editor_history_saved_recipe else Res.string.editor_history_no_adjustments),
                         valueText = null,
                         icon = HistoryIcon.ORIGINAL,
                         timestamp = Instant.now().toString(),
-                        recipe = recipe,
+                        recipe = batchZero ?: recipe,
                     ),
                 )
+                if (step != null) {
+                    history.push(
+                        HistoryEntry(
+                            id = "batch",
+                            label = uiText(Res.string.editor_history_batch),
+                            detail = uiText(Res.string.editor_history_recipe_applied),
+                            valueText = null,
+                            icon = HistoryIcon.RECIPE,
+                            timestamp = step.appliedAt,
+                            recipe = recipe,
+                        ),
+                    )
+                }
                 mutableState.update {
                     it.copy(
                         bitmap = bitmap.bitmap,
@@ -1038,7 +1104,7 @@ open class EditorViewModel(
                         isLoading = false,
                         history = history.all,
                         historyIndex = history.index,
-                        canUndo = false,
+                        canUndo = history.canUndo,
                         canRedo = false,
                         needsNewerApp = needsNewerApp,
                         recipeNotice = if (needsNewerApp) uiText(Res.string.editor_needs_newer_app) else it.recipeNotice,
@@ -1056,8 +1122,18 @@ open class EditorViewModel(
                     conflictsJob = viewModelScope.launch {
                         recipes.conflicts(asset.id).collect { versions -> mutableState.update { it.copy(conflicts = versions) } }
                     }
+                    if (!needsNewerApp && asset.id.let { runCatching { AssetReference.parse(it) }.getOrNull()?.libraryId != OPENED_LIBRARY_ID }) {
+                        mutableState.update { it.copy(versionsAvailable = true) }
+                        // Versions that cannot be read leave the tab empty; the photo still opens.
+                        versionsJob = viewModelScope.launch {
+                            runCatching { recipes.versions(asset.id) }.getOrNull()
+                                ?.catch { emit(emptyList()) }
+                                ?.collect { versions -> mutableState.update { it.copy(versions = versions) } }
+                        }
+                    }
                     // A recipe applied to this photo from elsewhere, before it was opened, brings its
                     // generated shapes empty: they are generated now, on the photo they belong to.
+                    openedWithoutMasks = recipe.missingMaskModels.isNotEmpty()
                     if (!needsNewerApp) generateMissingMasks()
                 }
             }.onFailure { error ->
@@ -1246,7 +1322,7 @@ open class EditorViewModel(
         }
     }
 
-    fun selectSheet(sheet: EditorSheet) = endWhiteBalancePickThen { it.copy(sheet = sheet) }
+    fun selectSheet(sheet: EditorSheet) = endWhiteBalancePickThen { it.copy(sheet = sheet, previewVersionId = null, previewRecipe = null) }
 
     /** Leaving the panel while picking keeps what was picked, as moving on from a slider does. */
     private fun endWhiteBalancePickThen(change: (EditorUiState) -> EditorUiState) {
@@ -2154,15 +2230,15 @@ open class EditorViewModel(
 
     /** Copies the [parts] chosen in the dialog; pasting writes only those over the other photo. */
     fun copyCurrentRecipe(parts: Set<RecipePart>) {
-        copiedRecipe = state.value.recipe?.leavingThePhoto() ?: return
-        copiedParts = parts
+        val copied = state.value.recipe?.leavingThePhoto() ?: return
+        CopiedEdits.copy(CopiedEdit(copied, parts))
         rememberRecipeParts(parts)
         mutableState.update { it.copy(canPasteRecipe = true, recipeNotice = uiText(Res.string.editor_recipe_copied)) }
     }
 
     fun pasteCopiedRecipe() {
-        val source = copiedRecipe ?: return
-        applyReusableRecipe(source, copiedParts, uiText(Res.string.editor_recipe_pasted))
+        val copied = CopiedEdits.edit.value ?: return
+        applyReusableRecipe(copied.recipe, copied.parts, uiText(Res.string.editor_recipe_pasted), reason = VersionReason.PASTE)
     }
 
     fun applySavedRecipe(id: String) {
@@ -2304,7 +2380,143 @@ open class EditorViewModel(
     fun restoreHistory(index: Int) = applyHistoryMove { history.restore(index) }
 
     /** "Delete all": goes back to the zero point and forgets the path. */
-    fun clearHistory() = applyHistoryMove { history.clear() }
+    /** Whether [target] would change the photo: the menu offers only what does something. */
+    fun canReset(target: ResetTarget): Boolean {
+        val current = state.value.recipe ?: return false
+        val opened = openedRecipe ?: return false
+        return !needsNewerApp && resetRecipe(current, opened, target, current.updatedAt) != null
+    }
+
+    /** Lightroom's Reset: a step of the history like any other, so it can be undone. */
+    fun reset(target: ResetTarget) {
+        finishAdjustment()
+        val current = state.value.recipe ?: return
+        val opened = openedRecipe ?: return
+        if (needsNewerApp) return
+        val now = Instant.now().toString()
+        val reset = resetRecipe(current, opened, target, now) ?: return
+        viewModelScope.launch { keepAutomaticVersion(VersionReason.RESET, current) }
+        editStart = null
+        pendingChange = null
+        setRecipeAndSave(reset)
+        pushHistory(
+            HistoryEntry(
+                id = UUID.randomUUID().toString(),
+                label = uiText(Res.string.editor_history_reset),
+                detail = uiText(
+                    when (target) {
+                        ResetTarget.ALL -> Res.string.editor_reset_all
+                        ResetTarget.ADJUSTMENTS -> Res.string.editor_reset_adjustments
+                        ResetTarget.TO_OPEN -> Res.string.editor_reset_to_open
+                    },
+                ),
+                valueText = null,
+                icon = HistoryIcon.ORIGINAL,
+                timestamp = now,
+                recipe = reset,
+            ),
+        )
+        redevelopIfNeeded(reset)
+    }
+
+    // --- versions ------------------------------------------------------------------------------
+
+    /** Keeps the edit on screen as a version with [name], to come back to. */
+    fun createVersion(name: String) {
+        finishAdjustment()
+        val asset = state.value.asset ?: return
+        val recipe = state.value.recipe ?: return
+        if (!state.value.versionsAvailable || name.isBlank()) return
+        val version = RecipeVersion(UUID.randomUUID().toString(), name.trim(), automatic = false, reason = null,
+            recipe = recipe.forVersion(), createdAt = Instant.now().toString())
+        viewModelScope.launch {
+            val kept = runCatching { recipes.saveVersion(asset.id, version) }.getOrDefault(false)
+            mutableState.update {
+                it.copy(recipeNotice = uiText(if (kept) Res.string.editor_photo_version_created else Res.string.editor_photo_version_failed))
+            }
+        }
+    }
+
+    /** A new name; an automatic version that is named is kept as the person's from then on. */
+    fun renameVersion(id: String, name: String) {
+        val asset = state.value.asset ?: return
+        val version = state.value.versions.firstOrNull { it.id == id } ?: return
+        if (name.isBlank()) return
+        viewModelScope.launch {
+            runCatching { recipes.saveVersion(asset.id, version.copy(name = name.trim(), automatic = false)) }
+        }
+    }
+
+    fun deleteVersion(id: String) {
+        val asset = state.value.asset ?: return
+        if (state.value.previewVersionId == id) previewVersion(null)
+        viewModelScope.launch { runCatching { recipes.deleteVersion(asset.id, id) } }
+    }
+
+    /** Shows a version on the stage, nothing saved, until it is applied or let go of ([id] null). */
+    fun previewVersion(id: String?) {
+        val current = state.value.recipe
+        val version = id?.let { wanted -> state.value.versions.firstOrNull { it.id == wanted } }
+        mutableState.update {
+            it.copy(
+                previewVersionId = version?.id,
+                previewRecipe = if (version != null && current != null) version.onPhoto(current) else null,
+            )
+        }
+    }
+
+    /** The version becomes the photo's edit: a step of the history, which undo takes back. */
+    fun applyVersion(id: String) {
+        finishAdjustment()
+        val current = state.value.recipe ?: return
+        val version = state.value.versions.firstOrNull { it.id == id } ?: return
+        if (needsNewerApp) return
+        val now = Instant.now().toString()
+        val applied = version.onPhoto(current).copy(updatedAt = now)
+        editStart = null
+        pendingChange = null
+        mutableState.update { it.copy(previewVersionId = null, previewRecipe = null) }
+        setRecipeAndSave(applied)
+        pushHistory(
+            HistoryEntry(
+                id = UUID.randomUUID().toString(),
+                label = version.name?.asUiText() ?: uiText(version.reason.versionLabel()),
+                detail = uiText(Res.string.editor_history_photo_version_applied),
+                valueText = null,
+                icon = HistoryIcon.RECIPE,
+                timestamp = now,
+                recipe = applied,
+            ),
+        )
+        redevelopIfNeeded(applied)
+    }
+
+    /** The version's look on this photo, with what belongs to the photo kept: its identity and its export. */
+    private fun RecipeVersion.onPhoto(current: EditRecipe): EditRecipe = recipe.copy(
+        assetId = current.assetId,
+        originalChecksum = current.originalChecksum,
+        createdAt = current.createdAt,
+        updatedAt = current.updatedAt,
+        derivedAssetId = current.derivedAssetId,
+        exportedLook = current.exportedLook,
+    )
+
+    /**
+     * Keeps [recipe] as an automatic version before something replaces it. A photo with no edit has
+     * nothing to keep, and the edit already kept as the latest version is not kept twice.
+     */
+    private suspend fun keepAutomaticVersion(reason: VersionReason, recipe: EditRecipe) {
+        val asset = state.value.asset ?: return
+        if (!state.value.versionsAvailable) return
+        if (resetRecipe(recipe, recipe, ResetTarget.ALL, recipe.updatedAt) == null) return
+        val portable = recipe.forVersion()
+        val latest = state.value.versions.firstOrNull()?.recipe
+        if (latest != null && latest.copy(createdAt = "", updatedAt = "") == portable.copy(createdAt = "", updatedAt = "")) return
+        runCatching {
+            recipes.saveVersion(asset.id, RecipeVersion(UUID.randomUUID().toString(), null, automatic = true, reason = reason,
+                recipe = portable, createdAt = Instant.now().toString()))
+        }
+    }
 
     private fun applyHistoryMove(move: () -> EditRecipe?) {
         val restored = move() ?: return
@@ -2427,6 +2639,101 @@ open class EditorViewModel(
         LibraryRawEdits.keep(LibraryRaw(asset.id, asset.checksum), recipe, development, rawExposure = 0f)
     }
 
+    // --- batch: the library's selection, a photo at a time, with no screen ([EditorBatchEditing]) ---------
+
+    /**
+     * Waits for the photo [open] was asked for and returns its recipe as it opened, failing where the
+     * screen would have shown why. A recipe from a newer app is left alone, as on screen.
+     */
+    internal suspend fun awaitOpenedForBatch(): EditRecipe {
+        loadJob?.join()
+        state.value.error?.let { throw LocalizedException(it) }
+        if (needsNewerApp) throw LocalizedException(uiText(Res.string.editor_needs_newer_app))
+        awaitEditorWork()
+        return checkNotNull(state.value.recipe)
+    }
+
+    /**
+     * [source] over the open photo, exactly as pasting it on screen would be, and saved. Nothing is saved
+     * when a generated mask could not be made: half an edit would look like a whole one.
+     */
+    internal suspend fun applyForBatch(source: EditRecipe, parts: Set<RecipePart>, fromPhoto: Boolean) {
+        val assetId = checkNotNull(state.value.asset).id
+        val before = recipes.get(assetId)
+        state.value.recipe?.let { keepAutomaticVersion(VersionReason.BATCH, it) }
+        applyReusableRecipe(source, parts, uiText(Res.string.editor_recipe_pasted), fromPhoto = fromPhoto, reason = null)
+        awaitEditorWork()
+        if (checkNotNull(state.value.recipe).missingMaskModels.isNotEmpty()) {
+            throw LocalizedException(state.value.maskNotice ?: uiText(Res.string.editor_masks_generated_unavailable))
+        }
+        if (!persistForBatch()) return
+        // The way back is this device's: what the recipe was before, for the history to start from.
+        recipes.get(assetId)?.let { after -> recipes.saveBatchStep(assetId, BatchStep(before, after, Instant.now().toString())) }
+    }
+
+    /** Puts [previous] back on the open photo and saves it: undoing a batch. */
+    internal suspend fun restoreForBatch(previous: EditRecipe) {
+        val restored = previous.copy(updatedAt = Instant.now().toString())
+        editStart = null
+        pendingChange = null
+        setRecipeAndSave(restored)
+        redevelopIfNeeded(restored)
+        awaitEditorWork()
+        persistForBatch()
+        state.value.asset?.let { recipes.forgetBatchStep(it.id) }
+    }
+
+    /**
+     * The open photo's edit, rendered at full resolution and sent to the Immich library [targetLibraryId]
+     * as the export button sends it. Generated masks the photo was missing are made first and kept.
+     */
+    internal suspend fun exportToImmichForBatch(targetLibraryId: String): ImmichExportOutcome {
+        val asset = checkNotNull(state.value.asset)
+        val recipe = checkNotNull(state.value.recipe)
+        if (recipe.missingMaskModels.isNotEmpty()) {
+            throw LocalizedException(state.value.maskNotice ?: uiText(Res.string.editor_masks_generated_unavailable))
+        }
+        // The masks opening generated are the photo's from now on, as when it is opened on screen.
+        if (openedWithoutMasks) persistForBatch()
+        val jpeg = exporter.renderJpegOnce(asset, recipe) {}
+        try {
+            return sendToImmich(asset, jpeg, recipe, targetLibraryId).outcome
+        } finally {
+            jpeg.delete()
+        }
+    }
+
+    /** The batch is done with this editor: nothing it started is left running. */
+    internal fun closeForBatch() {
+        viewModelScope.cancel()
+    }
+
+    /** What the open photo is still being given: decoding, an Auto white balance, generated masks. */
+    private suspend fun awaitEditorWork() {
+        while (true) {
+            val running = listOfNotNull(loadJob, redevelopJob, reusableJob, generationJob).filter { it.isActive }
+            if (running.isEmpty()) return
+            running.joinAll()
+        }
+    }
+
+    /** What [saveNow] does, waited for: the recipe saved, the grid's RAW render, the geometry on the server. */
+    private suspend fun persistForBatch(): Boolean {
+        if (!persistsToPhoto || needsNewerApp) return false
+        val recipe = state.value.recipe ?: return false
+        saveJob?.cancel()
+        recipes.save(recipe)
+        mutableState.update { it.copy(isSaving = false) }
+        keepServerRawEdit(recipe)
+        pendingMirror?.let { waiting ->
+            pendingMirror = null
+            mirrorJob?.cancel()
+            geometryMirror.mirror(waiting)
+        }
+        mirrorJob?.join()
+        return true
+    }
+
     /** The style the last "Show your edit" video had: the sheet opens on it. */
     val reelStyle: ReelStyle
         get() = configuration.reelStyle?.let { name -> ReelStyle.entries.firstOrNull { it.name == name } } ?: ReelStyle.PANEL
@@ -2451,13 +2758,21 @@ open class EditorViewModel(
         before = {
             immichApi.requirePermission(configuration.source(targetLibraryId).connection(), ImmichKeyPermissions.UPLOAD_ASSET)
         },
-    ) { asset, jpeg, recipe ->
+    ) { asset, jpeg, recipe -> sendToImmich(asset, jpeg, recipe, targetLibraryId).message }
+
+    /** What sending one photo's edit to Immich came to: how it is counted in a batch, and what to say. */
+    private data class SentToImmich(val outcome: ImmichExportOutcome, val message: UiText)
+
+    private suspend fun sendToImmich(asset: EditorAsset, jpeg: File, recipe: EditRecipe, targetLibraryId: String): SentToImmich {
         val reference = eu.studio742.imago.core.model.AssetReference.parse(asset.id)
         val connection = configuration.source(targetLibraryId).connection()
         configuration.lastExportLibraryId = targetLibraryId
         if (reference.libraryId != targetLibraryId) {
             immichApi.uploadAsset(connection, jpeg, exportFileName(asset), "image/jpeg", asset.fileCreatedAt)
-            return@export uiText(Res.string.editor_export_sent_to, configuration.source(targetLibraryId).name)
+            return SentToImmich(
+                ImmichExportOutcome.OTHER_LIBRARY,
+                uiText(Res.string.editor_export_sent_to, configuration.source(targetLibraryId).name),
+            )
         }
         val result = immichApi.exportEditedAsset(
             connection = connection,
@@ -2476,22 +2791,25 @@ open class EditorViewModel(
             shouldPersist = true
             mutableState.update { it.copy(recipe = saved, isSaving = false) }
         }
-        when {
+        return when {
             // A duplicate that could not be stacked says so: "already there" would hide a failure the
             // next export can still recover from.
             result.stackingFailed -> {
                 // The copy lives in the server's managed storage, under this name: it is what the
                 // person searches for when it is not stacked and so not beside the original.
                 val name = exportFileName(asset)
-                when (result.stackingFailure) {
-                    StackingFailure.PERMISSION -> uiText(Res.string.editor_export_not_stacked_permission, name)
-                    StackingFailure.REJECTED -> uiText(Res.string.editor_export_not_stacked_rejected, name)
-                    else -> uiText(Res.string.editor_export_not_stacked, name)
-                }
+                SentToImmich(
+                    ImmichExportOutcome.NOT_STACKED,
+                    when (result.stackingFailure) {
+                        StackingFailure.PERMISSION -> uiText(Res.string.editor_export_not_stacked_permission, name)
+                        StackingFailure.REJECTED -> uiText(Res.string.editor_export_not_stacked_rejected, name)
+                        else -> uiText(Res.string.editor_export_not_stacked, name)
+                    },
+                )
             }
-            result.status == "duplicate" -> uiText(Res.string.editor_export_duplicate)
-            result.stackedWithOriginal -> uiText(Res.string.editor_export_stacked)
-            else -> uiText(Res.string.editor_export_sent)
+            result.status == "duplicate" -> SentToImmich(ImmichExportOutcome.DUPLICATE, uiText(Res.string.editor_export_duplicate))
+            result.stackedWithOriginal -> SentToImmich(ImmichExportOutcome.STACKED, uiText(Res.string.editor_export_stacked))
+            else -> SentToImmich(ImmichExportOutcome.SENT, uiText(Res.string.editor_export_sent))
         }
     }
 
@@ -2554,7 +2872,8 @@ open class EditorViewModel(
     }
 
     private fun setRecipeAndSave(recipe: EditRecipe) {
-        mutableState.update { it.copy(recipe = recipe, isSaving = true) }
+        // A change to the edit lets go of the version being looked at: the stage shows the edit again.
+        mutableState.update { it.copy(recipe = recipe, isSaving = true, previewVersionId = null, previewRecipe = null) }
         updateHistoryState()
         scheduleSave(recipe)
     }
@@ -2591,8 +2910,11 @@ open class EditorViewModel(
         message: UiText,
         label: UiText = uiText(Res.string.editor_history_recipe),
         fromPhoto: Boolean = true,
+        /** What to keep the edit as before it is replaced; null when the caller keeps it itself. */
+        reason: VersionReason? = VersionReason.RECIPE,
     ) {
         val current = state.value.recipe ?: return
+        if (reason != null) viewModelScope.launch { keepAutomaticVersion(reason, current) }
         editStart = null
         pendingChange = null
         val rebased = source.rebasedOnto(current, Instant.now().toString(), parts).let {
@@ -2620,7 +2942,7 @@ open class EditorViewModel(
         }
         // An Auto white balance travels as Auto: this photo's light is found, as Lightroom does when
         // it syncs one.
-        viewModelScope.launch {
+        reusableJob = viewModelScope.launch {
             val found = autoWhiteBalanceFor(bitmap)
             if (state.value.bitmap !== bitmap) return@launch
             commitReusableRecipe(rebased.withAutoWhiteBalance(found), notice, label)
@@ -3703,7 +4025,15 @@ internal val RecipeSource.appliedParts: Set<RecipePart>
         is RecipeSource.New -> RecipePart.LOOK
     }
 
-private fun Geometry.activeAtProcess(processVersion: Int): Geometry = copy(
+/** What an automatic version is called: what was about to replace the edit it kept. */
+internal fun VersionReason?.versionLabel(): org.jetbrains.compose.resources.StringResource = when (this) {
+    VersionReason.BATCH -> Res.string.editor_photo_version_before_batch
+    VersionReason.PASTE -> Res.string.editor_photo_version_before_paste
+    VersionReason.RESET -> Res.string.editor_photo_version_before_reset
+    VersionReason.RECIPE, null -> Res.string.editor_photo_version_before_recipe
+}
+
+internal fun Geometry.activeAtProcess(processVersion: Int): Geometry = copy(
     cropRect = if (processVersion >= 6) cropRect else CropRect(),
     aspectLock = if (processVersion >= 6) aspectLock else null,
     straighten = if (processVersion >= 7) straighten else 0f,

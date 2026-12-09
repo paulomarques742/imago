@@ -107,6 +107,9 @@ enum class SyncEntity(val wireName: String) {
     BRAND_KIT("BRAND_KIT"),
     BUILT_IN_RECIPE_MARK("BUILT_IN_RECIPE_MARK"),
 
+    /** The versions of each photo's edit: `<SHA-1 of the original>/<version id>`. */
+    RECIPE_VERSION("RECIPE_VERSION"),
+
     /** The recipe versions that lost a conflict; only received. */
     RECIPE_CONFLICT("RECIPE_CONFLICT");
 

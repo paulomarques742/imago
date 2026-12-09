@@ -197,6 +197,22 @@ test('the marks on the app presets sync like any record, and each account only s
   await assert.rejects(bob.as(`delete from public.built_in_recipe_marks`), /permission denied/)
 })
 
+test('the versions of a photo sync one per row, keyed by the original and the version', async () => {
+  const sha1 = 'a'.repeat(40)
+  const results = await push(alice, 'RECIPE_VERSION', [
+    change(alice, `${sha1}/v1`, { id: 'v1', name: 'Warm', automatic: false }),
+    change(alice, `${sha1}/v2`, { id: 'v2', automatic: true, reason: 'BATCH' }),
+    change(alice, 'not-a-sha1/v3', { id: 'v3' }),
+  ])
+  assert.deepEqual(results.map((r) => r.status), ['applied', 'applied', 'rejected'])
+
+  const page = await pull(alice, 'RECIPE_VERSION', 0)
+  assert.deepEqual(page.rows.map((r) => r.key), [`${sha1}/v1`, `${sha1}/v2`])
+  assert.deepEqual(await alice.as('select entity from public.sync_signals'), [{ entity: 'RECIPE_VERSION' }])
+  assert.deepEqual((await pull(bob, 'RECIPE_VERSION', 0)).rows, [])
+  await assert.rejects(bob.as(`delete from public.recipe_versions`), /permission denied/)
+})
+
 test('derived assets only accept libraries of the same account and a consistent key', async () => {
   const library = (await alice.as(`select public.sync_link_library('immich', 'fp-1', 'Casa', null) as id`))[0].id
   const again = (await alice.as(`select public.sync_link_library('immich', 'fp-1', 'Casa nova', $1) as id`, [alice.device]))[0].id

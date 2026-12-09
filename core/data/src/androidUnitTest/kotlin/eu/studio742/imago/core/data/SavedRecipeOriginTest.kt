@@ -68,7 +68,7 @@ class SavedRecipeOriginTest {
         old.close()
 
         val upgraded = Room.databaseBuilder(context, ImmichRoomDatabase::class.java, name)
-            .addMigrations(UnifiedMigration.MIGRATION_22_23).allowMainThreadQueries().build()
+            .addMigrations(UnifiedMigration.MIGRATION_22_23, UnifiedMigration.MIGRATION_23_24, UnifiedMigration.MIGRATION_24_25).allowMainThreadQueries().build()
         try {
             upgraded.openHelper.writableDatabase // Room validates the whole schema here.
             val row = upgraded.savedRecipeDao().getAny(GLOBAL_LIBRARY_ID, "kept")!!

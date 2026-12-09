@@ -233,6 +233,21 @@ interface ImmichApi {
         mimeType: String,
         fileCreatedAt: String,
     ): ImmichUploadResult
+
+    /**
+     * Asks the server, by SHA-1, which of [files] it already has. One answer per file, matched by
+     * [ImmichChecksumQuery.id]. Asks for the same permission as an upload.
+     */
+    suspend fun checkBulkUpload(connection: ImmichConnection, files: List<ImmichChecksumQuery>): List<ImmichUploadCheck> =
+        error("Upload checks are not available here")
+
+    /**
+     * Uploads an original from a camera, a card or a disk, read as it goes. Unlike [uploadAsset] it
+     * keeps the dates the file has at its source and sends the checksum, so the server answers a
+     * file it already has as a duplicate before reading the bytes.
+     */
+    suspend fun uploadOriginal(connection: ImmichConnection, original: ImmichOriginalUpload): ImmichUploadResult =
+        error("Uploading originals is not available here")
 }
 
 /**
@@ -259,7 +274,46 @@ suspend fun ImmichApi.requirePermission(connection: ImmichConnection, permission
  */
 const val IMMICH_API_KEY_HEADER: String = ImmichContract.API_KEY_HEADER
 
-data class ImmichUploadResult(val assetId: String, val status: String)
+data class ImmichUploadResult(val assetId: String, val status: String) {
+    val isDuplicate: Boolean get() = status == DUPLICATE
+
+    companion object {
+        const val DUPLICATE = "duplicate"
+    }
+}
+
+/** One file to ask about: [id] is the caller's own, echoed in the answer. */
+data class ImmichChecksumQuery(val id: String, val sha1Hex: String)
+
+/** Why the server would refuse a file, as the contract names it; [OTHER] for a reason it adds later. */
+enum class ImmichUploadRejection { DUPLICATE, UNSUPPORTED_FORMAT, OTHER }
+
+data class ImmichUploadCheck(
+    val id: String,
+    /** The server does not have the file and would take it. */
+    val accepted: Boolean,
+    val rejection: ImmichUploadRejection? = null,
+    /** The asset with the same content, when the server already has it. */
+    val existingAssetId: String? = null,
+    /** That asset is in the server's trash. */
+    val isTrashed: Boolean = false,
+)
+
+/**
+ * An original to upload. [open] is called once per attempt and gives [length] bytes whose SHA-1 is
+ * [sha1Hex]; the caller closes nothing, the upload does.
+ */
+class ImmichOriginalUpload(
+    val fileName: String,
+    val mimeType: String,
+    val length: Long,
+    val sha1Hex: String,
+    /** When the photo was taken, ISO-8601. */
+    val fileCreatedAt: String,
+    /** When the file last changed at its source, ISO-8601. */
+    val fileModifiedAt: String,
+    val open: () -> java.io.InputStream,
+)
 
 data class ImmichExportResult(
     val assetId: String,

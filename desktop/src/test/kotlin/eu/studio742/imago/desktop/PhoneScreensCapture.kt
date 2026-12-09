@@ -24,6 +24,9 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.filter
@@ -110,6 +113,9 @@ class PhoneScreensCapture {
 
     private fun wants(scene: String) = scenes == null || scene in scenes
 
+    /** The shell, for the store's import scene, which opens a folder the way a card that comes in does. */
+    private var shellRef: eu.studio742.imago.feature.shell.ShellViewModel? = null
+
     /** Where the buoy is dragged from and to, read from the screen when the drag starts. */
     private var arrangeDrag = Offset.Zero to Offset.Zero
 
@@ -156,6 +162,17 @@ class PhoneScreensCapture {
             scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
         )
 
+        // The models for Subject, Sky and Background and for the composer's cut-out, from the same
+        // bucket as the app, kept in the throwaway profile.
+        val generatedMaskTools = eu.studio742.imago.feature.editor.GeneratedMaskTools(
+            eu.studio742.imago.core.ml.HttpModelSource(
+                paths.root.resolve("ml-models").toFile(),
+                DesktopAccount.bundledSettings().url.trimEnd('/') + "/storage/v1/object/public/ml-models/",
+                okhttp3.OkHttpClient(),
+            ),
+        )
+        val batchEditing = eu.studio742.imago.feature.editor.desktopBatchEditing(graph, generatedMaskTools)
+
         // What a window gives its screens, and a test does not: an owner for the ViewModels and a
         // lifecycle that is already in the foreground.
         val owner = object : ViewModelStoreOwner, LifecycleOwner {
@@ -169,6 +186,10 @@ class PhoneScreensCapture {
                     LocalLifecycleOwner provides owner,
                     LocalDensity provides Density(device.density),
                     LocalDesktopDataGraph provides graph,
+                    eu.studio742.imago.feature.editor.LocalRecipeLinks provides account.recipeLinks,
+                    eu.studio742.imago.feature.editor.LocalRecipeGallery provides account.recipeGallery,
+                    eu.studio742.imago.feature.editor.LocalGeneratedMaskTools provides generatedMaskTools,
+                    eu.studio742.imago.feature.library.LocalBatchEditing provides batchEditing,
                     LocalAccountRepository provides account,
                     LocalSyncEngine provides sync,
                     LocalLanguageSettings provides languageSettings,
@@ -178,6 +199,7 @@ class PhoneScreensCapture {
                     ProvideAppLanguage(captureLanguage, Locale.ENGLISH) {
                         ImagoTheme(if (System.getProperty("imago.capture.theme") == "light") ImagoLightPalette else ImagoDarkPalette) {
                             val shell = shellViewModel()
+                            shellRef = shell
                             Surface(Modifier.fillMaxSize(), color = ImagoUi.colors.background) {
                                 ImagoApp(shell, syncIndicator = null)
                             }
@@ -833,6 +855,211 @@ class PhoneScreensCapture {
                 shot("12b-add")
                 tree("12-composed")
             }
+
+            // The store's screenshots (run with -Pimago.capture.device=store or store_tablet, one scene
+            // a run, in each language): what 0.60 brings, on photos other than the lighthouse.
+            if (wants("store-library")) {
+                shot("store-library-$language")
+                tree("store-library-$language")
+            }
+            if (wants("store-light")) {
+                openForEditing("DSCF3168.jpg")
+                onAllNodesWithText(app("editor", "editor_tool_adjust"))[0].performClick()
+                settle(2_000)
+                tree("store-light-0-$language")
+                setSlider(app("editor", "editor_adj_exposure"), 0.35f, order = 0)
+                setSlider(app("editor", "editor_adj_contrast"), 28f, order = 1)
+                setSlider(app("editor", "editor_adj_highlights"), -55f, order = 2)
+                setSlider(app("editor", "editor_adj_shadows"), 45f, order = 3)
+                setSlider(app("editor", "editor_adj_whites"), 15f, order = 4)
+                // Back up to the top of the panel, where the light starts.
+                onAllNodesWithText(app("editor", "editor_adj_exposure"))[0].performScrollTo()
+                settle(3_000)
+                shot("store-light-$language")
+                tree("store-light-$language")
+            }
+            if (wants("store-mask")) {
+                openForEditing("street-musician.jpg")
+                onAllNodesWithText(app("editor", "editor_tool_adjust"))[0].performClick()
+                settle(1_500)
+                onNodeWithContentDescription(app("editor", "editor_panel_masks")).performClick()
+                settle(1_500)
+                tree("store-mask-0-$language")
+                onAllNodesWithText(app("editor", "editor_mask_subject"))[0].performClick()
+                // The model is downloaded the first time, as in the app, and then runs on the photo.
+                settle(25_000)
+                shot("store-mask-1-$language")
+                tree("store-mask-1-$language")
+            }
+            if (wants("store-grade")) {
+                openForEditing("haze-valley.jpg")
+                onAllNodesWithText(app("editor", "editor_tool_adjust"))[0].performClick()
+                settle(1_500)
+                onNodeWithContentDescription(app("editor", "editor_panel_color")).performClick()
+                settle(1_500)
+                onAllNodesWithText(app("editor", "editor_chip_grading"))[0].performClick()
+                settle(1_500)
+                tree("store-grade-wheel-$language")
+                // Teal in the shadows, amber in the highlights: each wheel's point dragged from its middle.
+                val centre = Offset(540f, 1791f)
+                val grade = Gestures(this)
+                grade.dragBetween(centre, centre + Offset(-120f, 25f), frames = 12)
+                grade.pause(6)
+                perform(grade)
+                settle(800)
+                // The third circle above the wheels is Highlights.
+                onAllNodes(isRoot())[0].performTouchInput { down(Offset(574f, 1431f)); up() }
+                settle(1_200)
+                val warm = Gestures(this)
+                warm.dragBetween(centre, centre + Offset(95f, -60f), frames = 12)
+                warm.pause(6)
+                perform(warm)
+                settle(1_000)
+                shot("store-grade-0-$language")
+                tree("store-grade-0-$language")
+            }
+            if (wants("store-import")) {
+                runOnIdle { shellRef!!.openImport(eu.studio742.imago.core.data.FolderImportSource(photos!!.toFile()), deviceAllowed = true) }
+                settle(8_000)
+                shot("store-import-$language")
+                tree("store-import-$language")
+            }
+            if (wants("store-batch")) {
+                onNodeWithContentDescription(app("library", "library_open_asset", "DSCF3168.jpg")).performTouchInput { longClick() }
+                settle(1_500)
+                tree("store-batch-0-$language")
+                for (photo in listOf("DSCF9039.jpg", "white-village.jpg", "2020_0711_12194800.jpg", "cafe-tungsten.jpg", "night-tram.jpg")) {
+                    onNodeWithContentDescription(app("library", "library_select_asset", photo)).performClick()
+                    settle(300)
+                }
+                onAllNodesWithText(app("library", "library_selection_more"))[0].performClick()
+                settle(800)
+                onNodeWithText(app("library", "library_selection_apply_recipe")).performClick()
+                settle(6_000)
+                shot("store-batch-$language")
+                tree("store-batch-$language")
+            }
+            if (wants("store-composer")) {
+                onNodeWithText(app("library", "library_nav_compose")).performClick()
+                settle(2_000)
+                onNodeWithText(app("composer", "composer_new")).performClick()
+                settle(2_000)
+                onAllNodesWithText(app("composer", "composer_format_feed_4_5"))[0].performClick()
+                settle(800)
+                onAllNodesWithText(app("composer", "composer_layout_blank"))[0].performClick()
+                settle(3_000)
+                onAllNodesWithContentDescription(app("composer", "composer_add_elements"))[0].performClick()
+                settle(1_500)
+                onAllNodesWithText(app("composer", "composer_media"))[0].performClick()
+                settle(2_500)
+                for (photo in montagePlaces.keys) {
+                    pickerGrid().performScrollToNode(hasContentDescription(app("library", "library_select_asset", photo)))
+                    onNodeWithContentDescription(app("library", "library_select_asset", photo)).performClick()
+                    settle(300)
+                }
+                storeAddButton().performClick()
+                settle(3_000)
+                onNodeWithContentDescription(app("composer", "composer_back")).performClick()
+                settle(2_000)
+                val added = runBlocking { graph.compositions.observeAll().first().maxBy { it.updatedAt } }
+                // The buoy in its place: the store shows the montage finished.
+                runBlocking { graph.compositions.save(montage(added).let { project ->
+                    project.copy(elements = project.elements.map { element ->
+                        if (element is CompositionElement.Photo && element.media.fileName == "2020_0711_12194800.jpg") {
+                            element.copy(transform = ElementTransform(NormalizedRect(BUOY.x, BUOY.y, BUOY.w, BUOY.h), rotationDegrees = BUOY.rotation))
+                        } else element
+                    })
+                } ) }
+                settle(1_500)
+                onAllNodesWithText("Summer, slowly.", substring = true)[0].performClick()
+                settle(4_000)
+                settle(2_000)
+                shot("store-composer-open-$language")
+                // The three pages as the app exports them: the store's image lays them across the phone.
+                val montageProject = runBlocking { graph.compositions.observeAll().first().maxBy { it.updatedAt } }
+                val pagesFolder = File(out, "store-composer-pages-$language").apply { deleteRecursively(); mkdirs() }
+                val exported = runBlocking {
+                    eu.studio742.imago.feature.composer.DesktopCompositionExports(graph.compositionMedia, picturesFolder = pagesFolder.toPath())
+                        .export(montageProject, eu.studio742.imago.feature.composer.StaticExportFormat.PNG, pageIndex = null, targetLibraryId = null) { _, _ -> }
+                }
+                File(pagesFolder, "pages.txt").writeText(exported.locations.joinToString("\n"))
+                tree("store-composer-$language")
+            }
+            if (wants("store-sticker")) {
+                onNodeWithText(app("library", "library_nav_compose")).performClick()
+                settle(2_000)
+                onNodeWithText(app("composer", "composer_new")).performClick()
+                settle(2_000)
+                onAllNodesWithText(app("composer", "composer_format_feed_4_5"))[0].performClick()
+                settle(800)
+                onAllNodesWithText(app("composer", "composer_layout_blank"))[0].performClick()
+                settle(3_000)
+                tree("store-sticker-blank-$language")
+                onAllNodesWithContentDescription(app("composer", "composer_add_elements"))[0].performClick()
+                settle(1_500)
+                tree("store-sticker-add-$language")
+                onAllNodesWithText(app("composer", "composer_media"))[0].performClick()
+                settle(2_500)
+                pickerGrid().performScrollToNode(hasContentDescription(app("library", "library_select_asset", "DSCF7385.jpg")))
+                onNodeWithContentDescription(app("library", "library_select_asset", "DSCF7385.jpg")).performClick()
+                settle(300)
+                storeAddButton().performClick()
+                settle(4_000)
+                shot("store-sticker-0-$language")
+                tree("store-sticker-0-$language")
+                onAllNodesWithText(app("composer", "composer_remove_background"))[0].performClick()
+                settle(25_000)
+                shot("store-sticker-1-$language")
+                tree("store-sticker-1-$language")
+                onNodeWithText(app("composer", "composer_apply")).performClick()
+                settle(10_000)
+                shot("store-sticker-2-$language")
+                onNodeWithContentDescription(app("composer", "composer_back")).performClick()
+                settle(2_000)
+                // A page in a strong colour, the sticker large in the middle with its outline and shadow.
+                val made = runBlocking { graph.compositions.observeAll().first().maxBy { it.updatedAt } }
+                runBlocking {
+                    graph.compositions.save(made.copy(
+                        background = CompositionBackground.Solid(0xFF2F7F86),
+                        elements = made.elements.map { element ->
+                            if (element !is CompositionElement.Photo) return@map element
+                            val box = element.transform.bounds
+                            val scale = 0.8f / box.width
+                            val height = box.height * scale
+                            element.copy(
+                                transform = element.transform.copy(bounds = NormalizedRect(0.1f, 0.08f, 0.8f, height), rotationDegrees = -4f),
+                                sticker = eu.studio742.imago.core.composition.StickerEffects(
+                                    outlineWidth = 22f,
+                                    shadowRadius = 26f,
+                                    shadowDistance = 18f,
+                                    shadowArgb = 0x66000000,
+                                ),
+                            )
+                        },
+                        revision = made.revision + 1,
+                        updatedAt = java.time.Instant.now().toString(),
+                    ))
+                }
+                settle(1_500)
+                tree("store-sticker-hub-$language")
+                onAllNodesWithText(app("composer", "composer_new_composition"), substring = true)[0].performClick()
+                settle(4_000)
+                onAllNodes(hasContentDescription(app("composer", "composer_photo_named", ""), substring = true))[0].performClick()
+                settle(1_500)
+                onAllNodesWithText(app("composer", "composer_sticker_effects"))[0].performClick()
+                settle(3_000)
+                shot("store-sticker-$language")
+                tree("store-sticker-$language")
+                // And the page alone, nothing chosen, at the size that fits.
+                onNodeWithContentDescription(app("composer", "composer_back")).performClick()
+                settle(2_000)
+                onAllNodesWithText(app("composer", "composer_new_composition"), substring = true)[0].performClick()
+                settle(4_000)
+                shot("store-sticker-page-$language")
+                // Without a server the sticker is saved in the library's folder: it goes, so the next
+                // captures show the library as it was.
+                photos!!.toFile().listFiles { file -> file.name.contains("-sticker") }?.forEach { it.delete() }
+            }
         }
         graph.close()
     }
@@ -960,12 +1187,38 @@ class PhoneScreensCapture {
         private fun ease(t: Float) = t * t * (3 - 2 * t)
     }
 
+    /** The picker's grid of photos: on a tablet the layers' list is a scrolling container too. */
+    private fun ComposeUiTest.pickerGrid() =
+        onNode(hasScrollToNodeAction() and hasAnyDescendant(hasContentDescription(app("library", "library_select_asset", ""), substring = true)))
+
+    /** [addButton] in the capture's language. */
+    private fun ComposeUiTest.storeAddButton() =
+        onAllNodes(hasClickAction() and hasText(app("library", "library_add"), substring = true))
+            .filter(SemanticsMatcher("not the title") { node ->
+                node.config.getOrNull(SemanticsProperties.Text).orEmpty().none { it.text == app("composer", "composer_add_media") }
+            })[0]
+
     /** The picker's "Add" button, whose text says how many are chosen ("Add", "Add 3"…). */
     private fun ComposeUiTest.addButton() =
         onAllNodes(hasClickAction() and hasText("Add", substring = true))
             .filter(SemanticsMatcher("not the title") { node ->
                 node.config.getOrNull(SemanticsProperties.Text).orEmpty().none { it.text == "Add media" }
             })[0]
+
+    /**
+     * The slider under [label] set to [value] through its semantics, scrolled to first: a slider below
+     * the panel's fold is not there to be dragged.
+     */
+    private fun ComposeUiTest.setSlider(label: String, value: Float, order: Int) {
+        // A slider below the panel's fold has no size until it is scrolled to: the [order]-th slider
+        // of the panel, scrolled to itself.
+        val sliders = onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+        sliders[order].performScrollTo()
+        settle(300)
+        sliders[order].performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(value) }
+        settle(400)
+        check(onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty()) { "no $label on the panel" }
+    }
 
     /** The middle of the slider under the label [label], in the window's pixels. */
     private fun ComposeUiTest.sliderUnder(label: String): Offset {
@@ -1120,5 +1373,8 @@ class PhoneScreensCapture {
         PHONE(1080, 2210, 1080f / 412f),
         TABLET(2560, 1504, 2f),
         SITE(824, 1830, 2f),
+        /** The store's phone, a whole 412 × 914 dp screen, and its tablet lying down, 1280 × 800 dp. */
+        STORE(1080, 2396, 1080f / 412f),
+        STORE_TABLET(2560, 1600, 2f),
     }
 }

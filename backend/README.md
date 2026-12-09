@@ -124,7 +124,8 @@ Every syncable entity has the same shape — `key`, `payload`, `revision`, `seq`
 | `sync_pull(entity, cursor, limit)` | What changed since the cursor, in `seq` order. `RECIPE_CONFLICT` returns the lost versions of recipes. |
 
 `entity` is `RECIPE`, `DERIVED_ASSET`, `SAVED_RECIPE`, `TEMPLATE`, `PROJECT`, `BRAND_KIT` or
-`BUILT_IN_RECIPE_MARK` (the heart and last use on the app's presets).
+`BUILT_IN_RECIPE_MARK` (the heart and last use on the app's presets) or `RECIPE_VERSION` (a version of a
+photo's edit, keyed `<SHA-1 of the original>/<version id>`).
 `devices` and `libraries` are read directly from their tables (row-level security shows only the
 account's own), and removing a device is a `delete` on `devices`. Realtime only publishes
 `sync_signals`, one small row per entity that wakes the other devices.

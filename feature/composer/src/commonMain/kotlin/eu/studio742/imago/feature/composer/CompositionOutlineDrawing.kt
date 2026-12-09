@@ -84,13 +84,28 @@ private data class CompositionCornerShape(val fraction: Float) : Shape {
         Outline.Rounded(RoundRect(Rect(Offset.Zero, size), CornerRadius(fraction.coerceIn(0f, .5f) * min(size.width, size.height))))
 }
 
+/**
+ * [effects], when given, draws a sticker's effects ([drawStickerEffects]) between the frame's background and
+ * the photo, inside the same layer: at half opacity the photo still hides the outline under it.
+ */
 @Composable
-internal fun Modifier.compositionFrameDecoration(frame: FrameStyle, unit: Float, opacity: Float = 1f): Modifier = drawWithContent {
+internal fun Modifier.compositionFrameDecoration(
+    frame: FrameStyle,
+    unit: Float,
+    opacity: Float = 1f,
+    effectsExtent: Float = 0f,
+    effects: (DrawScope.() -> Unit)? = null,
+): Modifier = drawWithContent {
     // The layer includes outside paper and shadows; an element-sized graphicsLayer would crop them.
-    if (opacity < 1f) drawContext.canvas.saveLayer(mediaPaintBounds(frame, size, unit), androidx.compose.ui.graphics.Paint().apply { alpha = opacity })
-    else drawContext.canvas.save()
+    if (opacity < 1f) {
+        val reach = effectsExtent * unit
+        val paint = mediaPaintBounds(frame, size, unit)
+        val bounds = Rect(minOf(paint.left, -reach), minOf(paint.top, -reach), maxOf(paint.right, size.width + reach), maxOf(paint.bottom, size.height + reach))
+        drawContext.canvas.saveLayer(bounds, androidx.compose.ui.graphics.Paint().apply { alpha = opacity })
+    } else drawContext.canvas.save()
     try {
         drawCompositionMediaBackground(frame, unit)
+        effects?.invoke(this)
         clipPath(mediaCutoutPath(frame, size)) { this@drawWithContent.drawContent() }
         drawCompositionFrame(frame, unit)
     } finally { drawContext.canvas.restore() }

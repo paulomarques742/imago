@@ -56,7 +56,6 @@
     <string name="library_type_video">Vídeo</string>
     <string name="library_type_raw">RAW</string>
     <string name="library_search">Pesquisar</string>
-    <string name="library_more_options">Mais opções</string>
     <string name="library_end_selection">Terminar seleção</string>
     <string name="library_file_name">Nome do ficheiro</string>
     <string name="library_close_search">Fechar pesquisa</string>
@@ -584,4 +583,163 @@
     <string name="community_check_failed">Não foi possível procurar respostas no fórum. Verifique a ligação e tente novamente. As respostas encontradas anteriormente continuam visíveis.</string>
     <string name="community_state_save_failed">Não foi possível guardar o estado das respostas neste aparelho. Poderá voltar a ver estas respostas depois de reiniciar.</string>
     <string name="community_reply_check_on_open">Ao abrir ou regressar ao IMAGO, a app procura respostas aos tópicos que publicou neste aparelho e mostra um aviso se houver respostas novas.</string>
+    <string name="library_import_channel">Importações</string>
+    <string name="library_import_sending">A importar para %1$s</string>
+    <string name="library_import_finished">Importação concluída</string>
+    <string name="library_import_waiting">Importação em pausa</string>
+    <string name="library_import_stopped">Importação parada</string>
+    <string name="library_import_all_on_server">Os ficheiros estão todos em %1$s.</string>
+    <string name="library_import_waiting_source">Volte a ligar o cartão, o disco ou a máquina para continuar.</string>
+    <string name="library_import_out_of_space">Não há espaço no aparelho para copiar o resto.</string>
+    <plurals name="library_import_progress">
+        <item quantity="one">%1$d de %2$d no servidor</item>
+        <item quantity="other">%1$d de %2$d no servidor</item>
+    </plurals>
+    <plurals name="library_import_waiting_route">
+        <item quantity="one">%1$d ficheiro grande espera pela rede de casa ou pela VPN.</item>
+        <item quantity="other">%1$d ficheiros grandes esperam pela rede de casa ou pela VPN.</item>
+    </plurals>
+    <plurals name="library_import_in_trash">
+        <item quantity="one">%1$d está no lixo do servidor.</item>
+        <item quantity="other">%1$d estão no lixo do servidor.</item>
+    </plurals>
+    <plurals name="library_import_unsupported">
+        <item quantity="one">%1$d está num formato que o servidor não aceita.</item>
+        <item quantity="other">%1$d estão em formatos que o servidor não aceita.</item>
+    </plurals>
+    <plurals name="library_import_retrying">
+        <item quantity="one">%1$d vai ser tentado outra vez.</item>
+        <item quantity="other">%1$d vão ser tentados outra vez.</item>
+    </plurals>
+    <string name="library_import_album_permission">Não entraram no álbum: a chave API não pode mexer em álbuns. Os ficheiros estão na biblioteca.</string>
+    <string name="library_import_album_gone">O álbum já não existe no servidor. Os ficheiros estão na biblioteca.</string>
+    <string name="library_import_album_failed">Não foi possível pô-los no álbum. Os ficheiros estão na biblioteca.</string>
+    <string name="library_import_stack_permission">RAW e JPEG não empilhados: a chave API precisa da permissão stack.create. Os ficheiros estão no servidor.</string>
+    <string name="library_import_stack_failed">Não foi possível empilhar alguns pares RAW e JPEG. Os ficheiros estão no servidor.</string>
+    <string name="library_import_stack_failed_device">Não foi possível empilhar alguns pares RAW e JPEG. As fotografias estão neste aparelho.</string>
+    <string name="library_import">Importar</string>
+    <string name="library_import_title">Importar para %1$s</string>
+    <string name="library_import_choose_source">Escolher um cartão, disco ou pasta</string>
+    <string name="library_import_from_camera">Importar de %1$s</string>
+    <string name="library_import_camera_failed">Não foi possível abrir a máquina. Feche outras apps que a estejam a usar, desligue o cabo e volte a ligá-lo.</string>
+    <string name="library_import_card_inserted">Cartão inserido: %1$s</string>
+    <string name="library_import_not_now">Agora não</string>
+    <string name="library_import_source_hint">Ligue uma máquina pelo cabo, um leitor de cartões ou um disco. As importações continuam em segundo plano.</string>
+    <string name="library_import_listing">A ler a lista de ficheiros…</string>
+    <plurals name="library_import_found">
+        <item quantity="one">%1$d encontrado</item>
+        <item quantity="other">%1$d encontrados</item>
+    </plurals>
+    <string name="library_import_oldest_first">Mais antigos primeiro</string>
+    <string name="library_import_newest_first">Mais recentes primeiro</string>
+    <string name="library_import_list_failed">Não foi possível ler os ficheiros desta fonte.</string>
+    <string name="library_import_empty_source">Não há fotografias nem vídeos aqui.</string>
+    <string name="library_import_select_new">Escolher os novos</string>
+    <string name="library_import_select_none">Não escolher nenhum</string>
+    <string name="library_import_scanning">A comparar com o servidor: %1$d de %2$d</string>
+    <string name="library_import_on_server">Já está no servidor</string>
+    <string name="library_import_select_day">Escolher o dia todo</string>
+    <string name="library_import_destination">Para onde</string>
+    <string name="library_import_to_library">Só a biblioteca</string>
+    <string name="library_import_to_album">Um álbum</string>
+    <string name="library_import_to_new_album">Um álbum novo</string>
+    <string name="library_import_album_name">Nome do álbum</string>
+    <string name="library_import_choose_album">Escolher um álbum</string>
+    <string name="library_import_mode">Como</string>
+    <string name="library_import_mode_copy">Copiar primeiro para o aparelho</string>
+    <string name="library_import_mode_copy_hint">Pode desligar a fonte depois da cópia. Precisa de %1$s; há %2$s livres.</string>
+    <string name="library_import_mode_direct">Enviar directamente da fonte</string>
+    <string name="library_import_mode_direct_hint">Não ocupa espaço, mas a fonte tem de ficar ligada até ao fim.</string>
+    <string name="library_import_resume">Retomar</string>
+    <string name="library_import_restore">Restaurar do lixo</string>
+    <string name="library_import_restore_failed">Não foi possível restaurá-los do lixo do servidor.</string>
+    <string name="library_import_pause">Pausar</string>
+    <string name="library_import_paused">Importação em pausa. Continua quando a retomar.</string>
+    <string name="library_import_close">Fechar</string>
+    <string name="library_import_open">Importações</string>
+    <string name="library_import_size">%1$s escolhidos</string>
+    <plurals name="library_import_new_of">
+        <item quantity="one">%1$d novo de %2$d</item>
+        <item quantity="other">%1$d novos de %2$d</item>
+    </plurals>
+    <plurals name="library_import_large_warning">
+        <item quantity="one">%1$d ficheiro é grande demais para os endereços do servidor que se conhecem agora. Vai esperar pela rede de casa ou pela VPN.</item>
+        <item quantity="other">%1$d ficheiros são grandes demais para os endereços do servidor que se conhecem agora. Vão esperar pela rede de casa ou pela VPN.</item>
+    </plurals>
+    <plurals name="library_import_start">
+        <item quantity="one">Importar %1$d ficheiro</item>
+        <item quantity="other">Importar %1$d ficheiros</item>
+    </plurals>
+    <string name="library_import_unknown_day">Sem data</string>
+    <string name="library_import_this_device">este dispositivo</string>
+    <string name="library_import_on_device">Já está neste dispositivo</string>
+    <string name="library_import_to_device_folder">Pasta IMAGO</string>
+    <string name="library_import_album_gone_device">O álbum já não existe neste dispositivo. Os ficheiros estão na pasta IMAGO.</string>
+    <plurals name="library_import_progress_device">
+        <item quantity="one">%1$d de %2$d copiado</item>
+        <item quantity="other">%1$d de %2$d copiados</item>
+    </plurals>
+    <plurals name="library_import_unsupported_device">
+        <item quantity="one">%1$d está num formato que este dispositivo não guarda com as fotografias.</item>
+        <item quantity="other">%1$d estão em formatos que este dispositivo não guarda com as fotografias.</item>
+    </plurals>
+    <!-- Editar várias fotografias de uma vez a partir da selecção -->
+    <string name="library_selection_paste">Colar</string>
+    <string name="library_selection_apply_recipe">Aplicar receita…</string>
+    <string name="library_selection_copy_recipe">Copiar receita</string>
+    <string name="library_batch_failed">Não foi possível editar as fotografias.</string>
+    <string name="library_batch_undo">Anular</string>
+    <string name="library_batch_restore_failed">Não foi possível repor algumas fotografias como estavam.</string>
+    <string name="library_batch_copying">A copiar a receita…</string>
+    <string name="library_batch_copied">Receita copiada.</string>
+    <string name="library_batch_copy_failed">Não foi possível copiar a receita.</string>
+    <plurals name="library_batch_applying">
+        <item quantity="one">A editar %1$d de %2$d…</item>
+        <item quantity="other">A editar %1$d de %2$d…</item>
+    </plurals>
+    <plurals name="library_batch_applied">
+        <item quantity="one">Aplicada a %1$d fotografia.</item>
+        <item quantity="other">Aplicada a %1$d fotografias.</item>
+    </plurals>
+    <plurals name="library_batch_applied_some">
+        <item quantity="one">Aplicada a %1$d fotografias; %2$d não foi possível editar.</item>
+        <item quantity="other">Aplicada a %1$d fotografias; %2$d não foi possível editar.</item>
+    </plurals>
+    <plurals name="library_batch_restoring">
+        <item quantity="one">A anular %1$d de %2$d…</item>
+        <item quantity="other">A anular %1$d de %2$d…</item>
+    </plurals>
+    <plurals name="library_batch_restored">
+        <item quantity="one">%1$d fotografia voltou a estar como estava.</item>
+        <item quantity="other">%1$d fotografias voltaram a estar como estavam.</item>
+    </plurals>
+    <!-- Exportar a selecção -->
+    <string name="library_selection_export">Exportar…</string>
+    <plurals name="library_export_title">
+        <item quantity="one">Exportar %1$d fotografia</item>
+        <item quantity="other">Exportar %1$d fotografias</item>
+    </plurals>
+    <string name="library_export_body">Cada original é lido e exportado na resolução integral em JPEG.</string>
+    <string name="library_export_immich">Enviar para o Immich</string>
+    <string name="library_export_immich_note">Cada edição fica empilhada com o seu original, no armazenamento gerido pelo Immich. As fotografias de uma biblioteca externa podem aparecer separadas das edições nas vistas de pastas.</string>
+    <plurals name="library_export_unedited">
+        <item quantity="one">%1$d fotografia não tem edições e fica de fora.</item>
+        <item quantity="other">%1$d fotografias não têm edições e ficam de fora.</item>
+    </plurals>
+    <string name="library_export_failed">Não foi possível exportar as fotografias.</string>
+    <string name="library_export_busy">Ainda está a decorrer outra exportação.</string>
+    <!-- O que uma importação está a fazer agora, e cancelá-la -->
+    <string name="library_import_phase_copying">A copiar para este dispositivo: %1$d de %2$d</string>
+    <string name="library_import_phase_copying_device">A copiar para as fotografias deste dispositivo: %1$d de %2$d</string>
+    <string name="library_import_phase_reading">A ler da fonte: %1$d de %2$d</string>
+    <string name="library_import_phase_checking">A ver o que o servidor já tem…</string>
+    <string name="library_import_phase_sending">A enviar para o servidor: %1$d de %2$d</string>
+    <string name="library_import_phase_confirming">A confirmar com o servidor…</string>
+    <string name="library_import_phase_finishing">A concluir…</string>
+    <string name="library_import_cancel">Cancelar</string>
+    <string name="library_import_cancel_question">Cancelar esta importação?</string>
+    <string name="library_import_cancel_body">O que já está em %1$s fica lá. O resto não é enviado, e as cópias feitas neste dispositivo são apagadas.</string>
+    <string name="library_import_cancel_body_device">O que já foi copiado fica nas fotografias deste dispositivo. O resto não é copiado.</string>
+    <string name="library_import_cancel_confirm">Cancelar importação</string>
+    <string name="library_import_keep">Continuar a importar</string>
 </resources>

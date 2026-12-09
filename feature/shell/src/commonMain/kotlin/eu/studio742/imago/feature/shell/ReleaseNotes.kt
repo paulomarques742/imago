@@ -42,6 +42,29 @@ import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.WbAuto
 import androidx.compose.ui.graphics.vector.ImageVector
 import eu.studio742.imago.feature.shell.resources.Res
+import androidx.compose.material.icons.outlined.SdCard
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Translate
+import eu.studio742.imago.feature.shell.resources.shell_news_link_translate
+import eu.studio742.imago.feature.shell.resources.shell_news_0_60_0_6_url
+import eu.studio742.imago.feature.shell.resources.shell_news_0_60_0_1_title
+import eu.studio742.imago.feature.shell.resources.shell_news_0_60_0_1_body
+import eu.studio742.imago.feature.shell.resources.shell_news_0_60_0_2_title
+import eu.studio742.imago.feature.shell.resources.shell_news_0_60_0_2_body
+import eu.studio742.imago.feature.shell.resources.shell_news_0_60_0_3_title
+import eu.studio742.imago.feature.shell.resources.shell_news_0_60_0_3_body
+import eu.studio742.imago.feature.shell.resources.shell_news_0_60_0_4_title
+import eu.studio742.imago.feature.shell.resources.shell_news_0_60_0_4_body
+import eu.studio742.imago.feature.shell.resources.shell_news_0_60_0_5_title
+import eu.studio742.imago.feature.shell.resources.shell_news_0_60_0_5_body
+import eu.studio742.imago.feature.shell.resources.shell_news_0_60_0_6_title
+import eu.studio742.imago.feature.shell.resources.shell_news_0_60_0_6_body
+import eu.studio742.imago.feature.shell.resources.shell_news_0_60_0_7_title
+import eu.studio742.imago.feature.shell.resources.shell_news_0_60_0_7_1
+import eu.studio742.imago.feature.shell.resources.shell_news_0_60_0_7_2
+import eu.studio742.imago.feature.shell.resources.shell_news_0_60_0_7_3
+import eu.studio742.imago.feature.shell.resources.shell_news_0_60_0_7_4
 import eu.studio742.imago.feature.shell.resources.shell_news_0_50_0_1_title
 import eu.studio742.imago.feature.shell.resources.shell_news_0_50_0_1_body
 import eu.studio742.imago.feature.shell.resources.shell_news_0_50_0_2_title
@@ -199,9 +222,13 @@ internal class NewsPage(
     val featured: Boolean = false,
     val turnsLight: Boolean = false,
     val support: Boolean = false,
+    val link: NewsLink? = null,
 ) {
     init { require((body != null) != items.isNotEmpty()) { "A news page has either a body or items." } }
 }
+
+/** A button under a page's text that opens [url], an address that may differ per language, in the browser. */
+internal class NewsLink(val label: StringResource, val url: StringResource)
 
 /**
  * What changed in a version: one line per change or, for a release with too much for a list, a page
@@ -219,6 +246,34 @@ internal class Release(
  * A version without an entry — a fix nobody would notice — opens nothing after the update.
  */
 internal val Releases: List<Release> = listOf(
+    Release(
+        AppVersion(0, 60, 0),
+        pages = listOf(
+            NewsPage(Icons.Outlined.SdCard, Res.string.shell_news_0_60_0_1_title, Res.string.shell_news_0_60_0_1_body, featured = true),
+            NewsPage(Icons.Outlined.Download, Res.string.shell_news_0_60_0_2_title, Res.string.shell_news_0_60_0_2_body),
+            NewsPage(Icons.Outlined.Checklist, Res.string.shell_news_0_60_0_3_title, Res.string.shell_news_0_60_0_3_body),
+            NewsPage(Icons.Outlined.History, Res.string.shell_news_0_60_0_4_title, Res.string.shell_news_0_60_0_4_body),
+            NewsPage(Icons.Outlined.AutoAwesome, Res.string.shell_news_0_60_0_5_title, Res.string.shell_news_0_60_0_5_body),
+            NewsPage(
+                Icons.Outlined.Translate,
+                Res.string.shell_news_0_60_0_6_title,
+                Res.string.shell_news_0_60_0_6_body,
+                link = NewsLink(Res.string.shell_news_link_translate, Res.string.shell_news_0_60_0_6_url),
+            ),
+            NewsPage(
+                Icons.Outlined.Build,
+                Res.string.shell_news_0_60_0_7_title,
+                items = listOf(
+                    Res.string.shell_news_0_60_0_7_1,
+                    Res.string.shell_news_0_60_0_7_2,
+                    Res.string.shell_news_0_60_0_7_3,
+                    Res.string.shell_news_0_60_0_7_4,
+                ),
+            ),
+            // The same support page as 0.50.0, and last.
+            NewsPage(Icons.Filled.Favorite, Res.string.shell_news_0_50_0_8_title, Res.string.shell_news_0_50_0_8_body, support = true),
+        ),
+    ),
     Release(
         AppVersion(0, 50, 0),
         pages = listOf(

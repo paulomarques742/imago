@@ -69,6 +69,18 @@ val LIVE_PHOTO_SQL = listOf(
 /** Version 23: the format a saved recipe was imported from. Null in everything made in IMAGO. */
 const val SAVED_RECIPE_ORIGIN_SQL = "ALTER TABLE `saved_recipes` ADD COLUMN `origin` TEXT"
 
+/** Version 25: the versions of each photo's edit, which sync by the original's SHA-1. */
+const val RECIPE_VERSIONS_SQL =
+    "CREATE TABLE IF NOT EXISTS `recipe_versions` (`contentSha1` TEXT NOT NULL, `id` TEXT NOT NULL, `name` TEXT, " +
+        "`automatic` INTEGER NOT NULL, `reason` TEXT, `recipeJson` TEXT NOT NULL, `createdAt` TEXT NOT NULL, " +
+        "`remoteRevision` INTEGER, `editedAt` TEXT NOT NULL DEFAULT '', `editedByDevice` TEXT, `deletedAt` TEXT, " +
+        "`dirty` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`contentSha1`, `id`))"
+
+/** Version 24: the step back from the last batch on each photo, kept on this device only. */
+const val BATCH_STEPS_SQL =
+    "CREATE TABLE IF NOT EXISTS `batch_steps` (`libraryKey` TEXT NOT NULL, `assetId` TEXT NOT NULL, `beforeJson` TEXT, " +
+        "`afterJson` TEXT NOT NULL, `appliedAt` TEXT NOT NULL, PRIMARY KEY(`libraryKey`, `assetId`))"
+
 /** Version 22: what a look inside each device photo found about its movement. */
 const val LOCAL_MOTIONS_SQL =
     "CREATE TABLE IF NOT EXISTS `local_motions` (`libraryKey` TEXT NOT NULL, `assetId` TEXT NOT NULL, `identity` TEXT NOT NULL, " +

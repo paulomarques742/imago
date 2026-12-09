@@ -1,11 +1,14 @@
 package eu.studio742.imago
 
 import android.content.Intent
+import android.hardware.usb.UsbDevice
+import android.hardware.usb.UsbManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.core.content.IntentCompat
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -20,7 +23,11 @@ import eu.studio742.imago.feature.account.PlaySupportStore
 import eu.studio742.imago.feature.editor.readRecipeFiles
 import eu.studio742.imago.feature.editor.readRecipeLink
 import eu.studio742.imago.feature.editor.recipeFileUris
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import eu.studio742.imago.core.data.CameraImportSource
+import eu.studio742.imago.feature.library.ImportWorker
 import eu.studio742.imago.core.designsystem.ImagoTheme
 import eu.studio742.imago.core.designsystem.LocalAppearanceSettings
 import eu.studio742.imago.core.designsystem.i18n.LocalLanguageSettings
@@ -46,6 +53,24 @@ class MainActivity : ComponentActivity() {
         handleAuthLink(intent)
         handleRecipeFiles(intent)
         handleRecipeLink(intent)
+        handleCamera(intent)
+    }
+
+    /**
+     * A camera plugged in, for which the person chose IMAGO: the import opens with it chosen. Imports
+     * that were waiting for it go on by themselves.
+     */
+    private fun handleCamera(intent: Intent?) {
+        if (intent?.action != UsbManager.ACTION_USB_DEVICE_ATTACHED) return
+        val device = IntentCompat.getParcelableExtra(intent, UsbManager.EXTRA_DEVICE, UsbDevice::class.java) ?: return
+        if (!CameraImportSource.isCamera(device)) return
+        lifecycleScope.launch {
+            val source = withContext(Dispatchers.IO) {
+                ImportWorker.resumeAll(this@MainActivity)
+                CameraImportSource.open(this@MainActivity, device)
+            }
+            shell.openImport(source)
+        }
     }
 
     private fun handleRecipeLink(intent: Intent?) {
@@ -101,6 +126,7 @@ class MainActivity : ComponentActivity() {
             handleAuthLink(intent)
             handleRecipeFiles(intent)
             handleRecipeLink(intent)
+            handleCamera(intent)
         }
     }
 }

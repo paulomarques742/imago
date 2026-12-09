@@ -1,5 +1,6 @@
 package eu.studio742.imago.feature.composer
 
+import eu.studio742.imago.feature.editor.renderJpegOnce
 import org.jetbrains.compose.resources.stringResource
 import eu.studio742.imago.core.designsystem.i18n.LocalizedException
 import eu.studio742.imago.core.designsystem.i18n.asUiText
@@ -168,6 +169,20 @@ actual fun composerEditorViewModel(): ComposerEditorViewModel = hiltViewModel<Hi
 
 @Composable
 actual fun composerHubViewModel(): ComposerHubViewModel = hiltViewModel<HiltComposerHubViewModel>()
+
+@HiltViewModel
+class HiltComposerCutoutViewModel @Inject constructor(
+    tools: eu.studio742.imago.feature.editor.GeneratedMaskTools,
+    media: CompositionMediaRepository,
+    exporter: eu.studio742.imago.feature.editor.EditorExporter,
+) : ComposerCutoutViewModel(
+    tools.source,
+    media = media,
+    render = { asset, recipe -> exporter.renderJpegOnce(asset, recipe) {} },
+)
+
+@Composable
+actual fun composerCutoutViewModel(): ComposerCutoutViewModel = hiltViewModel<HiltComposerCutoutViewModel>()
 
 @Composable
 actual fun composerFormatsViewModel(): ComposerFormatsViewModel = hiltViewModel<HiltComposerFormatsViewModel>()

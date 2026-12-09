@@ -24,6 +24,7 @@ import eu.studio742.imago.core.data.db.CompositionTemplateEntity
 import eu.studio742.imago.core.data.db.DerivedAssetEntity
 import eu.studio742.imago.core.data.db.ImmichRoomDatabase
 import eu.studio742.imago.core.data.db.RecipeEntity
+import eu.studio742.imago.core.data.db.RecipeVersionEntity
 import eu.studio742.imago.core.data.db.SavedRecipeEntity
 import eu.studio742.imago.core.data.db.SyncState
 import eu.studio742.imago.core.model.AssetReference
@@ -254,6 +255,73 @@ internal class BuiltInRecipeMarkSync(private val database: ImmichRoomDatabase) :
                 sync = change.syncState(),
             ),
         )
+    }
+}
+
+/**
+ * The versions of each photo's edit: `<SHA-1 of the original>/<version id>`. A version belongs to no
+ * photo in particular — its recipe has no asset, no checksum, no export — so it goes up and comes down
+ * as it is, with nothing to translate.
+ */
+internal class RecipeVersionSync(private val database: ImmichRoomDatabase) : SyncedEntity {
+    override val entity = SyncEntity.RECIPE_VERSION
+    private val dao get() = database.recipeVersionDao()
+
+    override suspend fun pending(limit: Int) = dao.pending(limit).map { entity ->
+        SyncRow(
+            key = "${entity.contentSha1}/${entity.id}",
+            baseRevision = entity.sync.remoteRevision,
+            payload = buildJsonObject {
+                put("id", JsonPrimitive(entity.id))
+                entity.name?.let { put("name", JsonPrimitive(it)) }
+                put("automatic", JsonPrimitive(entity.automatic))
+                entity.reason?.let { put("reason", JsonPrimitive(it)) }
+                put("recipe", parseObject(entity.recipeJson))
+                put("createdAt", JsonPrimitive(entity.createdAt))
+            },
+            editedAt = entity.sync.editedAt,
+            deleted = entity.sync.deletedAt != null,
+            dirty = entity.sync.dirty,
+        )
+    }
+    override suspend fun pendingCount() = dao.pendingCount()
+    override fun observePendingCount() = dao.observePendingCount()
+
+    override suspend fun local(key: String): LocalState? {
+        val (sha1, id) = split(key) ?: return null
+        return dao.getAny(sha1, id)?.let { LocalState(it.sync.dirty, it.sync.remoteRevision) }
+    }
+
+    override suspend fun markPushed(key: String, revision: Long?, sentEditedAt: String) {
+        val (sha1, id) = split(key) ?: return
+        val row = dao.getAny(sha1, id) ?: return
+        if (row.sync.editedAt != sentEditedAt) return
+        if (row.sync.deletedAt != null) dao.delete(sha1, id)
+        else dao.upsert(row.copy(sync = row.sync.copy(remoteRevision = revision, dirty = false)))
+    }
+
+    override suspend fun apply(change: IncomingChange, resolvingConflict: Boolean) {
+        val (sha1, id) = split(change.key) ?: return
+        if (change.deletedAt != null) return dao.delete(sha1, id)
+        val payload = change.payload
+        dao.upsert(
+            RecipeVersionEntity(
+                contentSha1 = sha1,
+                id = id,
+                name = payload.string("name"),
+                automatic = payload.boolean("automatic"),
+                reason = payload.string("reason"),
+                recipeJson = payload.obj("recipe").toString(),
+                createdAt = payload.string("createdAt").orEmpty(),
+                sync = change.syncState(),
+            ),
+        )
+    }
+
+    private fun split(key: String): Pair<String, String>? {
+        val sha1 = key.substringBefore('/', "")
+        val id = key.substringAfter('/', "")
+        return if (sha1.isEmpty() || id.isEmpty()) null else sha1 to id
     }
 }
 

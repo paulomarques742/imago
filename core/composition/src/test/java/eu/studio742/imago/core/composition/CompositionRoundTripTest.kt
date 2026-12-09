@@ -113,4 +113,27 @@ class CompositionRoundTripTest {
         assertEquals(project, restored)
         assertEquals(0, (restored.elements.single() as CompositionElement.Video).pageIndex)
     }
+
+    @Test
+    fun `a photo saved before sticker effects opens without any, and one with them keeps them`() {
+        val now = Instant.EPOCH.toString()
+        val stored = Json { encodeDefaults = true; ignoreUnknownKeys = true; classDiscriminator = "elementType" }
+        val recipe = PhotoRecipeSnapshot(EditRecipe(assetId = "asset", originalChecksum = "checksum", createdAt = now, updatedAt = now))
+        val plain = CompositionElement.Photo("photo", ElementTransform(NormalizedRect(.1f, .1f, .5f, .5f)), 0,
+            MediaReference("asset", "checksum", "sticker.png", "image/png"), recipe)
+        val project = CompositionProject(id = "p", name = "P", format = PageFormatPreset.SQUARE_1_1.format,
+            pages = listOf(CompositionPage("one", 0)), elements = listOf(plain), createdAt = now, updatedAt = now)
+        // What an older version wrote: the same project without the field.
+        val older = stored.encodeToString(project).replace(Regex(""",\s*"sticker":\{[^}]*\}"""), "")
+        assertEquals(false, older.contains("\"sticker\":"))
+        val opened = stored.decodeFromString<CompositionProject>(older).elements.single() as CompositionElement.Photo
+        assertEquals(StickerEffects(), opened.sticker)
+        assertEquals(true, opened.sticker.isEmpty)
+        assertEquals(0f, opened.sticker.extent)
+
+        val effects = StickerEffects(outlineWidth = 12f, outlineArgb = 0xFF00FF00, smoothness = .8f, shadowRadius = 9f,
+            shadowDistance = 6f, shadowAngleDegrees = 45f, glowRadius = 4f, glowStrength = 2f)
+        val withEffects = project.copy(elements = listOf(plain.copy(sticker = effects)))
+        assertEquals(withEffects, stored.decodeFromString<CompositionProject>(stored.encodeToString(withEffects)))
+    }
 }

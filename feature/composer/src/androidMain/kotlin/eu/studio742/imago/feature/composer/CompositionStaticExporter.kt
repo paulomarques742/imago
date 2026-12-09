@@ -1,5 +1,6 @@
 package eu.studio742.imago.feature.composer
 
+import eu.studio742.imago.core.render.toPixelBuffer
 import eu.studio742.imago.core.model.DEVICE_ALBUM_NAME
 import eu.studio742.imago.core.designsystem.i18n.LocalizedException
 import eu.studio742.imago.core.designsystem.i18n.appString
@@ -294,11 +295,16 @@ class CompositionStaticExporter @Inject constructor(
                 val unit = canvas.width / REFERENCE_PAGE_WIDTH
                 val alphaLayer = if (opacity < 255) canvas.saveLayerAlpha(null, opacity) else canvas.save()
                 drawContent(canvas, rect) { drawCompositionMediaBackground(element.frame, unit) }
+                val bitmap = loadBitmap(element.media, element.recipe.recipe, sources, bitmaps, decodeEdge)
+                stickerLayer(element, bitmap, rect, unit)?.let { layer ->
+                    drawContent(canvas, rect) {
+                        drawStickerEffects(layer, element.sticker, unit, transform.rotationDegrees, transform.mirrorHorizontal, transform.mirrorVertical)
+                    }
+                }
                 // The clip is only for the photo: the outline goes around it, outside, and a clip left on
                 // would cut it.
                 val photoClip = canvas.save()
                 canvas.clipPath(mediaCutoutPath(element.frame, androidx.compose.ui.geometry.Size(rect.width(), rect.height())).asAndroidPath().apply { offset(rect.left, rect.top) })
-                val bitmap = loadBitmap(element.media, element.recipe.recipe, sources, bitmaps, decodeEdge)
                 drawCover(canvas, bitmap, rect, element.crop, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
                 canvas.restoreToCount(photoClip)
                 drawFrameBorder(canvas, rect, element.frame, unit, 255)
@@ -323,6 +329,22 @@ class CompositionStaticExporter @Inject constructor(
             else -> Unit
         }
         canvas.restoreToCount(checkpoint)
+    }
+
+    /**
+     * The effects of a sticker, from the photo already decoded for the page. The silhouette is read from a copy
+     * reduced to about the stage's size, so the file and the stage follow the same outline.
+     */
+    private fun stickerLayer(element: CompositionElement.Photo, bitmap: Bitmap, rect: RectF, unit: Float): StickerLayerImage? {
+        if (element.sticker.isEmpty) return null
+        val key = "export|${element.media.assetId}|${element.recipe.recipe.updatedAt}"
+        val alpha = StickerLayerCache.alpha(key) {
+            val scale = minOf(1f, STICKER_ALPHA_EDGE * 2f / maxOf(bitmap.width, bitmap.height))
+            val reduced = if (scale < 1f) Bitmap.createScaledBitmap(bitmap, maxOf(1, (bitmap.width * scale).roundToInt()),
+                maxOf(1, (bitmap.height * scale).roundToInt()), true) else bitmap
+            reduced.toPixelBuffer().also { if (reduced !== bitmap) reduced.recycle() }
+        } ?: return null
+        return StickerLayerCache.layer(alpha, rect.width(), rect.height(), element.crop, element.sticker, unit)
     }
 
     private fun drawShape(canvas: Canvas, element: CompositionElement.Shape, rect: RectF, opacity: Int) {

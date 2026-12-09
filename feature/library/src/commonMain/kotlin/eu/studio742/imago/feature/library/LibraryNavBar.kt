@@ -18,7 +18,10 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.Photo
 import androidx.compose.material.icons.filled.ViewCarousel
+import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.SdCard
 import androidx.compose.material.icons.outlined.Collections
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.PhotoLibrary
@@ -61,8 +64,9 @@ enum class LibraryNavDestination { TIMELINE, ALBUMS, RECIPES, COMPOSER }
  * The app's navigation bar.
  *
  * It lives here, and not inside the library screen, because three screens show it: the library, the
- * recipe library and compose. [onRefresh] is optional because it is the only item that is not
- * everyone's — only the library has something to refresh.
+ * recipe library and compose. Its «More» is the screen's only overflow menu: a second one at the top,
+ * with other things in it, left the person guessing which held what. The items after settings are
+ * optional because only the library has them.
  */
 @Composable
 fun LibraryNavBar(
@@ -71,6 +75,12 @@ fun LibraryNavBar(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
     onRefresh: (() -> Unit)? = null,
+    /** Null where the library has no trash to show. */
+    onOpenTrash: (() -> Unit)? = null,
+    /** Null where there is nothing to import into. */
+    onOpenImport: (() -> Unit)? = null,
+    /** Null where the library has no archive. */
+    onOpenArchive: (() -> Unit)? = null,
 ) {
     var moreExpanded by remember { mutableStateOf(false) }
     ImagoNavBarSurface(modifier) {
@@ -111,6 +121,27 @@ fun LibraryNavBar(
                         leadingIcon = { Icon(Icons.Outlined.Settings, contentDescription = null) },
                         onClick = { moreExpanded = false; onOpenSettings() },
                     )
+                    onOpenImport?.let { open ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.library_import)) },
+                            leadingIcon = { Icon(Icons.Outlined.SdCard, contentDescription = null) },
+                            onClick = { moreExpanded = false; open() },
+                        )
+                    }
+                    onOpenTrash?.let { open ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.library_trash)) },
+                            leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
+                            onClick = { moreExpanded = false; open() },
+                        )
+                    }
+                    onOpenArchive?.let { open ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.library_archive)) },
+                            leadingIcon = { Icon(Icons.Outlined.Archive, contentDescription = null) },
+                            onClick = { moreExpanded = false; open() },
+                        )
+                    }
                     onRefresh?.let { refresh ->
                         DropdownMenuItem(
                             text = { Text(stringResource(Res.string.library_refresh)) },

@@ -15,6 +15,8 @@
     <!-- Android 13+: without it, the progress and the end of an upload or an export do not show. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-feature android:glEsVersion="0x00030001" android:required="true" />
+    <!-- Cameras by cable; phones without USB host still install the app, without that source. -->
+    <uses-feature android:name="android.hardware.usb.host" android:required="false" />
 
     <application
         android:name=".ImmichRoomApplication"
@@ -93,6 +95,14 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="application/vnd.imago+json" />
             </intent-filter>
+            <!-- A camera plugged in by cable: the system offers IMAGO, which opens on the import with the
+                 camera chosen, and with the permission to use it already given. -->
+            <intent-filter>
+                <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"
+                android:resource="@xml/import_camera_filter" />
         </activity>
 
         <!-- Photos and videos other apps open with IMAGO: "Open with", the camera's last photo (also
@@ -154,6 +164,22 @@
                 <data android:mimeType="video/*" />
                 <data android:mimeType="vnd.android.cursor.dir/image" />
                 <data android:mimeType="vnd.android.cursor.dir/video" />
+            </intent-filter>
+        </activity>
+
+        <!-- Other apps asking for a photo to be cropped, as contacts apps do after a photo is picked
+             for a contact. The action was never in the Android API, but the stock Gallery answered
+             it and apps still send it; without an answer they fail with "no app found". -->
+        <activity
+            android:name=".CropActivity"
+            android:configChanges="uiMode|orientation|screenSize|screenLayout|smallestScreenSize"
+            android:exported="true"
+            android:theme="@style/Theme.ImmichRoom">
+            <intent-filter>
+                <action android:name="com.android.camera.action.CROP" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="image/*" />
             </intent-filter>
         </activity>
 

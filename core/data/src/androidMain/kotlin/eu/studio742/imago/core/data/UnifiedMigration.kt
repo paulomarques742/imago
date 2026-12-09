@@ -75,4 +75,14 @@ object UnifiedMigration {
             db.execSQL(SAVED_RECIPE_ORIGIN_SQL)
         }
     }
+    val MIGRATION_23_24 = object : Migration(23, 24) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(BATCH_STEPS_SQL)
+        }
+    }
+    val MIGRATION_24_25 = object : Migration(24, 25) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(RECIPE_VERSIONS_SQL)
+        }
+    }
 }

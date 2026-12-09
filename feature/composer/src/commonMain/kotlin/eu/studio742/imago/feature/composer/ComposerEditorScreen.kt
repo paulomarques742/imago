@@ -71,6 +71,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CropPortrait
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.automirrored.outlined.AlignHorizontalLeft
 import androidx.compose.material.icons.automirrored.outlined.AlignHorizontalRight
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -89,6 +90,7 @@ import androidx.compose.material.icons.outlined.BorderColor
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Colorize
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.ContentCut
 import androidx.compose.material.icons.outlined.FormatColorFill
 import androidx.compose.material.icons.outlined.Gradient
 import androidx.compose.material.icons.outlined.ExpandLess
@@ -244,6 +246,7 @@ import eu.studio742.imago.core.composition.CompositionFonts
 import eu.studio742.imago.core.composition.CompositionPage
 import eu.studio742.imago.core.composition.CompositionProject
 import eu.studio742.imago.core.composition.FrameStyle
+import eu.studio742.imago.core.composition.mayHaveTransparency
 import eu.studio742.imago.core.composition.MAX_BACKGROUND_BLUR
 import eu.studio742.imago.core.composition.CompositionLayout
 import eu.studio742.imago.core.composition.NormalizedRect
@@ -298,6 +301,7 @@ fun ComposerEditorRoute(
     projectId: String,
     onBack: () -> Unit,
     viewModel: ComposerEditorViewModel = composerEditorViewModel(),
+    cutout: ComposerCutoutViewModel = composerCutoutViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -325,7 +329,7 @@ fun ComposerEditorRoute(
     // the stage, and without a declared stacker it would be at the mercy of how the caller arranges
     // the children this screen emits.
     Box(Modifier.fillMaxSize()) {
-        ComposerEditorScreen(state, snackbar, onBack, viewModel, editingPhotoId) { editingPhotoId = it }
+        ComposerEditorScreen(state, snackbar, onBack, viewModel, editingPhotoId, { editingPhotoId = it }, cutout)
     }
 }
 
@@ -342,12 +346,14 @@ internal fun ComposerEditorScreen(
     actions: ComposerEditorViewModel,
     editingPhotoId: String?,
     onEditPhotoId: (String?) -> Unit,
+    /** Background removal, or null where the caller offers none — the stage tests, for one. */
+    cutout: ComposerCutoutViewModel? = null,
 ) {
     var request by remember { mutableStateOf<((Long?) -> Unit)?>(null) }
     val requestEyedropper: (((Long?) -> Unit)) -> Unit = remember { { callback -> request = callback } }
     CompositionLocalProvider(LocalEyedropper provides requestEyedropper) {
         ComposerEditorScreenBody(
-            state, snackbar, onBack, actions, editingPhotoId, onEditPhotoId,
+            state, snackbar, onBack, actions, editingPhotoId, onEditPhotoId, cutout,
             eyedropperActive = request != null,
             onEyedropperResult = { color -> request?.invoke(color); request = null },
         )
@@ -366,6 +372,7 @@ private fun ComposerEditorScreenBody(
     actions: ComposerEditorViewModel,
     editingPhotoId: String?,
     onEditPhotoId: (String?) -> Unit,
+    cutout: ComposerCutoutViewModel?,
     eyedropperActive: Boolean,
     onEyedropperResult: (Long?) -> Unit,
 ) {
@@ -554,6 +561,27 @@ private fun ComposerEditorScreenBody(
             positioningMedia = false
         }
     }
+    var cuttingPhotoId by rememberSaveable { mutableStateOf<String?>(null) }
+    val cuttingPhoto = project?.elements?.firstOrNull { it.id == cuttingPhotoId } as? CompositionElement.Photo
+    if (cuttingPhoto != null && cutout != null) {
+        ComposerCutoutScreen(
+            photo = cuttingPhoto,
+            cutout = cutout,
+            photoUrl = actions::stagePhotoUrl,
+            apiKey = actions::apiKey,
+            onApplied = { sticker ->
+                actions.replaceWithSticker(cuttingPhoto.id, sticker)
+                cutout.close()
+                cuttingPhotoId = null
+            },
+            onClose = {
+                cutout.close()
+                cuttingPhotoId = null
+            },
+        )
+        return
+    }
+    val launchCutout: ((String) -> Unit)? = if (cutout?.available == true && cutout.canApply) { id -> cuttingPhotoId = id } else null
     val editingPhoto = project?.elements?.firstOrNull { it.id == editingPhotoId } as? CompositionElement.Photo
     if (editingPhoto != null) {
         val asset = EditorAsset(
@@ -580,7 +608,7 @@ private fun ComposerEditorScreenBody(
     // Every slider in the composer talks to the same state: it tells the screen which adjustment is
     // under the finger, and so it has to wrap the whole Scaffold — the top bar, the bottom panel and
     // the inspector column are all inside it.
-    CompositionLocalProvider(LocalComposerFocus provides focusState) {
+    CompositionLocalProvider(LocalComposerFocus provides focusState, LocalCutoutLauncher provides launchCutout) {
         Scaffold(
             modifier = Modifier
                 .imePadding()
@@ -2582,49 +2610,57 @@ private fun CompositionElementView(
         ) { Icon(Icons.Outlined.Add, stringResource(Res.string.composer_add_media), tint = uiColors.text.copy(alpha = .7f)) }
         // The element's recipe comes in here for the same reason it comes in on export: the stage has
         // to show the photo with the look the final file will have.
-        is CompositionElement.Photo -> Box(common.frameDecoration(element.frame, pageWidthPx / REFERENCE_PAGE_WIDTH, element.transform.opacity)) {
-            var unavailable by remember(element.media.assetId) { mutableStateOf(false) }
-            // The requests live in `remember` and have a fixed size. Building them loose here made Coil
-            // restart loading on every frame of a gesture, and requesting them at the element's size
-            // made each step of a resize apply the recipe again. The reason for both is in
-            // [ComposerPhotoImages].
-            val requests = rememberComposerPhotoRequests(
-                element.media.assetId, element.recipe.recipe, previewUrl, thumbnailUrl, apiKey,
-            )
-            // The draft stays underneath: the recipe applied to the thumbnail arrives in a fraction of
-            // the time of the large version, and it is what fills the box until that one comes. Once
-            // both are cached this layer costs a texture the one above covers entirely.
-            requests.draft?.let { draft ->
+        is CompositionElement.Photo -> {
+            val unit = pageWidthPx / REFERENCE_PAGE_WIDTH
+            // The large version, kept so a sticker's effects can read its silhouette.
+            var shown by remember(element.media.assetId) { mutableStateOf<coil3.Image?>(null) }
+            val stickerLayer = rememberStickerLayer(shown, element, pageWidthPx * b.width, pageHeightPx * b.height, unit)
+            Box(common.compositionFrameDecoration(element.frame, unit, element.transform.opacity,
+                element.sticker.extent, element.stickerDrawing(stickerLayer, unit))) {
+                var unavailable by remember(element.media.assetId) { mutableStateOf(false) }
+                // The requests live in `remember` and have a fixed size. Building them loose here made Coil
+                // restart loading on every frame of a gesture, and requesting them at the element's size
+                // made each step of a resize apply the recipe again. The reason for both is in
+                // [ComposerPhotoImages].
+                val requests = rememberComposerPhotoRequests(
+                    element.media.assetId, element.recipe.recipe, previewUrl, thumbnailUrl, apiKey,
+                )
+                // The draft stays underneath: the recipe applied to the thumbnail arrives in a fraction of
+                // the time of the large version, and it is what fills the box until that one comes. Once
+                // both are cached this layer costs a texture the one above covers entirely.
+                requests.draft?.let { draft ->
+                    AsyncImage(
+                        model = draft,
+                        contentDescription = null,
+                        // The draft arrives first, and its aspect ratio is the same: whoever frames does
+                        // not have to wait for the large version for the finger to start responding.
+                        onSuccess = { measuredAspect = it.painter.intrinsicSize.aspectOrNull() },
+                        contentScale = ContentScale.Crop,
+                        alignment = placementAlignment(element.crop),
+                        modifier = Modifier.fillMaxSize().placementZoom(element.crop),
+                    )
+                }
                 AsyncImage(
-                    model = draft,
-                    contentDescription = null,
-                    // The draft arrives first, and its aspect ratio is the same: whoever frames does
-                    // not have to wait for the large version for the finger to start responding.
-                    onSuccess = { measuredAspect = it.painter.intrinsicSize.aspectOrNull() },
+                    model = requests.full,
+                    contentDescription = element.media.fileName,
+                    onError = { unavailable = true },
+                    onSuccess = {
+                        unavailable = false
+                        measuredAspect = it.painter.intrinsicSize.aspectOrNull()
+                        shown = it.result.image
+                    },
                     contentScale = ContentScale.Crop,
                     alignment = placementAlignment(element.crop),
                     modifier = Modifier.fillMaxSize().placementZoom(element.crop),
                 )
-            }
-            AsyncImage(
-                model = requests.full,
-                contentDescription = element.media.fileName,
-                onError = { unavailable = true },
-                onSuccess = {
-                    unavailable = false
-                    measuredAspect = it.painter.intrinsicSize.aspectOrNull()
-                },
-                contentScale = ContentScale.Crop,
-                alignment = placementAlignment(element.crop),
-                modifier = Modifier.fillMaxSize().placementZoom(element.crop),
-            )
-            if (unavailable) {
-                Text(
-                    unavailableMediaText(element.media.assetId),
-                    color = uiColors.text,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    modifier = Modifier.align(Alignment.Center).padding(8.dp),
-                )
+                if (unavailable) {
+                    Text(
+                        unavailableMediaText(element.media.assetId),
+                        color = uiColors.text,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        modifier = Modifier.align(Alignment.Center).padding(8.dp),
+                    )
+                }
             }
         }
         is CompositionElement.Video -> Box(common.frameDecoration(element.frame, pageWidthPx / REFERENCE_PAGE_WIDTH, element.transform.opacity)) {
@@ -2889,6 +2925,8 @@ private fun SelectedInspector(
     var pendingColor by remember(selected.id) { mutableStateOf<PendingColor?>(null) }
     var choosingFont by remember(selected.id) { mutableStateOf(false) }
     var choosingFrames by remember(selected.id) { mutableStateOf(false) }
+    // A sticker's effects fold out under the row as the drawer does, and one closes the other.
+    var effectsOpen by remember(selected.id) { mutableStateOf(false) }
     if (choosingFrames) ComposerFramesDialog(state, actions, onDismiss = { choosingFrames = false })
     if (choosingFont && selected is CompositionElement.Text) {
         TextFontPicker(selected, state.brandKit, onDismiss = { choosingFont = false }) { font ->
@@ -2921,7 +2959,10 @@ private fun SelectedInspector(
                 label = if (expanded) stringResource(Res.string.composer_close) else stringResource(Res.string.composer_adjust),
                 icon = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.Tune,
                 active = expanded,
-            ) { expanded = !expanded }
+            ) {
+                expanded = !expanded
+                if (expanded) effectsOpen = false
+            }
             if (chosen <= 1) {
                 if (selected is CompositionElement.Text) {
                     ToolButton(stringResource(Res.string.composer_edit), Icons.Outlined.Edit, onClick = onEditText)
@@ -2931,6 +2972,17 @@ private fun SelectedInspector(
                 }
                 if (selected is CompositionElement.Photo) {
                     ToolButton(stringResource(Res.string.composer_develop), Icons.Outlined.PhotoFilter, onClick = onEditPhoto)
+                    val launchCutout = LocalCutoutLauncher.current
+                    if (launchCutout != null && !selected.locked) {
+                        ToolButton(stringResource(Res.string.composer_remove_background), Icons.Outlined.ContentCut) { launchCutout(selected.id) }
+                    }
+                    // Only where there is a silhouette to follow: an opaque photo has its box, and the frame.
+                    if (selected.media.mayHaveTransparency && !selected.locked) {
+                        ToolButton(stringResource(Res.string.composer_sticker_effects), Icons.Outlined.AutoAwesome, active = effectsOpen) {
+                            effectsOpen = !effectsOpen
+                            if (effectsOpen) expanded = false
+                        }
+                    }
                 }
                 // The same button the background has, and for the same reason: sizing an element
                 // changes the mask and not the image, and choosing which part of it stays in view is
@@ -3066,6 +3118,15 @@ private fun SelectedInspector(
                 if (selected is CompositionElement.Video) {
                     VideoSoundControls(selected, actions)
                 }
+            }
+        }
+        if (selected is CompositionElement.Photo && chosen <= 1) {
+            AnimatedVisibility(
+                visible = effectsOpen,
+                enter = fadeIn(imagoTween(ImagoMotion.Fast)) + expandVertically(imagoTween(ImagoMotion.Fast)),
+                exit = fadeOut(imagoTween(ImagoMotion.Instant)) + shrinkVertically(imagoTween(ImagoMotion.Instant)),
+            ) {
+                StickerEffectsControls(selected, actions, rail, onPickColor = { pendingColor = it })
             }
         }
     }

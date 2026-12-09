@@ -82,6 +82,14 @@ class DesktopDataGraph(
             override fun migrate(connection: androidx.sqlite.SQLiteConnection) {
                 connection.execSQL(SAVED_RECIPE_ORIGIN_SQL)
             }
+        }, object : androidx.room.migration.Migration(23, 24) {
+            override fun migrate(connection: androidx.sqlite.SQLiteConnection) {
+                connection.execSQL(BATCH_STEPS_SQL)
+            }
+        }, object : androidx.room.migration.Migration(24, 25) {
+            override fun migrate(connection: androidx.sqlite.SQLiteConnection) {
+                connection.execSQL(RECIPE_VERSIONS_SQL)
+            }
         })
         .setQueryCoroutineContext(Dispatchers.IO)
         .build()
@@ -119,7 +127,7 @@ class DesktopDataGraph(
     val compositions: CompositionRepository = RoomCompositionRepository(database, configuration, contentHashes)
     val compositionTemplates: CompositionTemplateRepository = RoomCompositionTemplateRepository(database, configuration, contentHashes)
     val brandKit: BrandKitRepository = RoomBrandKitRepository(database, configuration, contentHashes)
-    val compositionMedia: CompositionMediaRepository = ImmichCompositionMediaRepository(configuration, api, library)
+    val compositionMedia: CompositionMediaRepository = ImmichCompositionMediaRepository(configuration, api, library, FolderPhotoSaver(folders))
     val accountLocalData = AccountLocalData(database)
 
     /** A signal from outside — the network changed, the window got focus back — to review the addresses. */

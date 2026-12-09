@@ -65,6 +65,8 @@ kotlin {
 // ReelFramesTest leaves the video's key frames here for a person to look at; -Pimago.reel.photo=<file>
 // draws them over a real photo instead of the small sample.
 tasks.withType<Test>().matching { it.name == "desktopTest" }.configureEach {
+    // The suite opens whole photos and draws video frames in one JVM; Gradle's default 512 MB ran out.
+    maxHeapSize = "1g"
     providers.gradleProperty("imago.raw.samples").orNull?.let { systemProperty("imago.raw.samples", it) }
     val frames = layout.buildDirectory.dir("reel-frames")
     doFirst { systemProperty("imago.reel.frames", frames.get().asFile.absolutePath) }

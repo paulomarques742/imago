@@ -38,6 +38,10 @@ class ImmichRoomApplication : Application(), SingletonImageLoader.Factory {
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
             CacheSweeper(cacheDir).sweep()
         }
+        // An import cut short by a reboot or by the system goes on where it stopped.
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
+            eu.studio742.imago.feature.library.ImportWorker.resumeAll(this@ImmichRoomApplication)
+        }
     }
 
     // Coil 3's default cache strategy ignores the server's headers, as `respectCacheHeaders(false)`
@@ -61,6 +65,7 @@ class ImmichRoomApplication : Application(), SingletonImageLoader.Factory {
             // is configured on it.
             add(coil3.network.okhttp.OkHttpNetworkFetcherFactory(callFactory = { eu.studio742.imago.core.immich.ImmichHttp.client }))
             add(LocalThumbnailFetcher.Factory(this@ImmichRoomApplication))
+            add(CameraThumbnailFetcher.Factory())
         }
         // Coil's default share was too small to outlive a visit to the detail: a few full-screen
         // previews pushed every grid tile out, and coming back to the grid loaded it all again. Bitmaps

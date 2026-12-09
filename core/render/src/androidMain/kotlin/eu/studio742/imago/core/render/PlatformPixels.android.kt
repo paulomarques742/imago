@@ -26,6 +26,17 @@ actual fun PixelBuffer.toImageBitmap(): ImageBitmap =
 actual fun PixelBuffer.toPlatformBitmap(): coil3.Bitmap = Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
 actual fun createPhotoTempFile(context: coil3.PlatformContext): File = File.createTempFile("imago-original-", ".asset", context.cacheDir)
 
+actual fun PixelBuffer.encodePng(): ByteArray {
+    val bitmap = Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
+    try {
+        val out = java.io.ByteArrayOutputStream()
+        check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) { "Could not encode the PNG." }
+        return out.toByteArray()
+    } finally {
+        bitmap.recycle()
+    }
+}
+
 actual fun decodePixels(bytes: ByteArray): PixelBuffer? = runCatching {
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 })
         ?.toPixelBuffer()

@@ -11,6 +11,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.OutlinedButton
@@ -304,6 +306,7 @@ private fun NewsPageCard(page: NewsPage, colors: ImagoNewsPalette, onBadge: ((Of
                 page.body?.let { body ->
                     Text(stringResource(body), style = MaterialTheme.typography.bodyLarge, color = colors.body)
                 }
+                page.link?.let { link -> NewsLinkButton(link, colors) }
                 if (list) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         page.items.forEach { item ->
@@ -316,6 +319,23 @@ private fun NewsPageCard(page: NewsPage, colors: ImagoNewsPalette, onBadge: ((Of
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun NewsLinkButton(link: NewsLink, colors: ImagoNewsPalette) {
+    val uriHandler = LocalUriHandler.current
+    val url = stringResource(link.url)
+    Spacer(Modifier.height(ImagoSpacing.Lg))
+    OutlinedButton(
+        onClick = { runCatching { uriHandler.openUri(url) } },
+        border = BorderStroke(1.dp, colors.accent),
+        shape = RoundedCornerShape(999.dp),
+        modifier = Modifier.heightIn(min = 48.dp).testTag("news-link"),
+    ) {
+        Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, tint = colors.accent, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(ImagoSpacing.Sm))
+        Text(stringResource(link.label), color = colors.title)
     }
 }
 

@@ -289,7 +289,9 @@ private fun ColorSwatch(argb: Long, corner: Dp, modifier: Modifier = Modifier, l
 }
 
 /** The transparency checkerboard, drawn and not composed — there are dozens of squares per swatch. */
-private fun Modifier.checkerboard(light: Color, dark: Color, cell: Float = 9f) = drawBehind {
+internal fun Modifier.checkerboard(light: Color, dark: Color, cell: Float = 9f) = drawBehind { drawCheckerboard(light, dark, cell) }
+
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCheckerboard(light: Color, dark: Color, cell: Float = 9f) {
     drawRect(light)
     var y = 0f
     var row = 0

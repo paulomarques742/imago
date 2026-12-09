@@ -19,6 +19,10 @@
     <application>
         <service android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:foregroundServiceType="dataSync" tools:node="merge" />
+        <!-- Pause and resume from an import's notification. Only the app's own notifications reach it. -->
+        <receiver
+            android:name="eu.studio742.imago.feature.library.ImportControlReceiver"
+            android:exported="false" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.share"

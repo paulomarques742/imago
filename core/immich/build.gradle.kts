@@ -72,6 +72,7 @@ val generateImmichContract by tasks.registering {
             "playAssetVideo",
             "downloadAsset",
             "uploadAsset",
+            "checkBulkUpload",
             "createStack",
             "searchStacks",
             "getStack",
@@ -109,7 +110,7 @@ val generateImmichContract by tasks.registering {
          */
         val allPermission = "all"
         val optionalOperationIds = setOf(
-            "getAllAlbums", "uploadAsset", "createStack", "searchStacks", "getStack", "updateStack", "removeAssetFromStack", "deleteStack", "updateAsset", "updateAssets", "deleteAssets",
+            "getAllAlbums", "uploadAsset", "checkBulkUpload", "createStack", "searchStacks", "getStack", "updateStack", "removeAssetFromStack", "deleteStack", "updateAsset", "updateAssets", "deleteAssets",
             "createAlbum", "addAssetsToAlbum", "removeAssetFromAlbum", "updateAlbumInfo", "deleteAlbum",
             "restoreAssets", "emptyTrash",
             "getAssetEdits", "editAsset", "removeAssetEdits",
@@ -128,6 +129,25 @@ val generateImmichContract by tasks.registering {
             val validatedComponents = componentsOf(validatedDocument)
             val validatedSchemes = validatedComponents["securitySchemes"] as Map<String, Map<String, Any?>>
             check(schemes.getValue("api_key")["name"] == validatedSchemes.getValue("api_key")["name"])
+        }
+
+        /*
+         * An import sends the SHA-1 it already computed, so a file the server has is answered as a
+         * duplicate before its bytes go up, and asks the server by checksum whether a file arrived.
+         */
+        val checksumHeader = "x-immich-checksum"
+        (listOf(document) + validatedDocuments).forEach { spec ->
+            val upload = pathsOf(spec).getValue("/assets").getValue("post")
+            val parameters = upload["parameters"] as List<Map<String, Any?>>
+            check(parameters.any { it["name"] == checksumHeader && it["in"] == "header" }) {
+                "Immich uploads no longer take the $checksumHeader header"
+            }
+            val specSchemas = componentsOf(spec)["schemas"] as Map<String, Map<String, Any?>>
+            fun specProperties(schema: String) = (specSchemas.getValue(schema).getValue("properties") as Map<String, Any?>).keys
+            check(specProperties("AssetBulkUploadCheckDto").contains("assets"))
+            check(specProperties("AssetBulkUploadCheckItem").containsAll(setOf("id", "checksum")))
+            check(specProperties("AssetBulkUploadCheckResponseDto").contains("results"))
+            check(specProperties("AssetBulkUploadCheckResult").containsAll(setOf("id", "action", "reason", "assetId", "isTrashed")))
         }
 
         @Suppress("UNCHECKED_CAST")
@@ -370,6 +390,8 @@ val generateImmichContract by tasks.registering {
             |    const val PLAY_ASSET_VIDEO = "${pathFor("playAssetVideo")}" 
             |    const val DOWNLOAD_ASSET = "${pathFor("downloadAsset")}" 
             |    const val UPLOAD_ASSET = "${pathFor("uploadAsset")}" 
+            |    const val CHECK_BULK_UPLOAD = "${pathFor("checkBulkUpload")}"
+            |    const val CHECKSUM_HEADER = "$checksumHeader"
             |    const val CREATE_STACK = "${pathFor("createStack")}"
             |    const val SEARCH_STACKS = "${pathFor("searchStacks")}"
             |    const val GET_STACK = "${pathFor("getStack")}"

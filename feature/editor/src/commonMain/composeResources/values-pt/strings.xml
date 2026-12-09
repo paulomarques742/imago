@@ -134,7 +134,34 @@
     <string name="editor_hue_sat_value">Matiz %1$s · Sat %2$s</string>
     <string name="editor_wheel_description">Roda de %1$s: matiz %2$s, saturação %3$s</string>
     <string name="editor_history">Histórico</string>
-    <string name="editor_clear_all">Apagar tudo</string>
+    <string name="editor_versions">Versões</string>
+    <string name="editor_photo_version_create">Criar versão</string>
+    <string name="editor_photo_version_create_title">Nova versão</string>
+    <string name="editor_photo_version_default_name">Versão %1$d</string>
+    <string name="editor_photo_version_create_confirm">Criar</string>
+    <string name="editor_photo_version_rename">Mudar o nome</string>
+    <string name="editor_photo_version_rename_title">Mudar o nome da versão</string>
+    <string name="editor_photo_version_delete">Apagar</string>
+    <string name="editor_photo_version_apply">Aplicar</string>
+    <string name="editor_photo_version_more">Mais opções desta versão</string>
+    <string name="editor_photo_versions_named">Com nome</string>
+    <string name="editor_photo_versions_automatic">Automáticas</string>
+    <string name="editor_photo_versions_empty">Ainda não há versões. Crie uma para voltar a esta edição quando quiser.</string>
+    <string name="editor_photo_versions_automatic_note">Guardadas sozinhas antes de um lote, de uma receita, de colar ou de repor. As mais antigas saem depois de 20.</string>
+    <string name="editor_photo_version_created">Versão criada</string>
+    <string name="editor_photo_version_failed">Não foi possível guardar a versão</string>
+    <string name="editor_photo_version_before_batch">Antes de um lote</string>
+    <string name="editor_photo_version_before_recipe">Antes de uma receita</string>
+    <string name="editor_photo_version_before_paste">Antes de colar</string>
+    <string name="editor_photo_version_before_reset">Antes de repor</string>
+    <string name="editor_history_photo_version_applied">Versão aplicada</string>
+    <string name="editor_history_reset">Reposição</string>
+    <string name="editor_reset_all">Tudo</string>
+    <string name="editor_reset_all_body">Volta ao original, com o corte</string>
+    <string name="editor_reset_adjustments">Ajustes</string>
+    <string name="editor_reset_adjustments_body">Mantém o corte e a geometria</string>
+    <string name="editor_reset_to_open">Ao abrir</string>
+    <string name="editor_reset_to_open_body">Como a foto estava ao abrir</string>
     <string name="editor_history_empty">Ainda não há alterações nesta fotografia.</string>
     <string name="editor_conflict_version">Versão de %1$s · %2$s</string>
     <string name="editor_conflict_hint">Perdeu um conflito · tocar para aplicar</string>
@@ -380,13 +407,14 @@
     <string name="editor_phase_preparing">A preparar a exportação…</string>
     <string name="editor_export_failed">Não foi possível exportar a fotografia.</string>
     <string name="photo_export_notification_channel">Exportações de fotografias</string>
-    <string name="photo_export_notification_title">A exportar a fotografia</string>
-    <string name="photo_export_notification_done">Fotografia exportada</string>
+    <string name="photo_export_notification_title">A exportar</string>
+    <string name="photo_export_notification_done">Exportação terminada</string>
     <string name="editor_history_version_from">Versão de %1$s</string>
     <string name="editor_history_recovered_conflict">Recuperada de um conflito</string>
     <string name="editor_version_applied">Versão de %1$s aplicada.</string>
     <string name="editor_history_recipe">Receita</string>
     <string name="editor_history_recipe_applied">Receita aplicada</string>
+    <string name="editor_history_batch">Aplicada a uma selecção</string>
     <string name="editor_masks_max">O máximo são %1$s máscaras por fotografia.</string>
     <string name="editor_history_mask_created">Criada</string>
     <string name="editor_history_mask_removed">Removida</string>
@@ -683,4 +711,27 @@
     <string name="editor_recipe_link_images_on">A página do link mostra um antes e um depois.</string>
     <string name="editor_recipe_link_images_hidden">As imagens da página do link foram escondidas depois de denúncias. Enviar novas volta a mostrá-las, a não ser que tenham sido escondidas em definitivo.</string>
     <string name="editor_gallery_error_images_blocked">As imagens deste link foram escondidas e não se podem substituir.</string>
+    <!-- Exportar várias fotografias de uma vez a partir da selecção da biblioteca -->
+    <plurals name="editor_batch_exporting">
+        <item quantity="one">A exportar %1$d de %2$d…</item>
+        <item quantity="other">A exportar %1$d de %2$d…</item>
+    </plurals>
+    <plurals name="editor_batch_exported">
+        <item quantity="one">%1$d fotografia enviada para o Immich.</item>
+        <item quantity="other">%1$d fotografias enviadas para o Immich.</item>
+    </plurals>
+    <plurals name="editor_batch_exported_apart">
+        <item quantity="one">%1$d não ficou empilhada com o original; procure-a pelo nome no Immich.</item>
+        <item quantity="other">%1$d não ficaram empilhadas com os originais; procure-as pelo nome no Immich.</item>
+    </plurals>
+    <plurals name="editor_batch_export_failed">
+        <item quantity="one">%1$d não foi possível enviar.</item>
+        <item quantity="other">%1$d não foi possível enviar.</item>
+    </plurals>
+    <string name="crop_for_app_title">Recortar fotografia</string>
+    <string name="crop_for_app_for">Para %1$s</string>
+    <string name="crop_for_app_done">Concluir</string>
+    <string name="crop_for_app_locked">Proporção fixa</string>
+    <string name="crop_for_app_failed">Não foi possível devolver a fotografia recortada.</string>
+    <string name="crop_for_app_close">Fechar</string>
 </resources>

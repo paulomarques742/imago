@@ -16,6 +16,9 @@ import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.PhotoAlbum
@@ -26,6 +29,9 @@ import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.ViewCarousel
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -52,6 +58,13 @@ import eu.studio742.imago.core.designsystem.ImagoSizes
 import eu.studio742.imago.core.designsystem.ImagoSpacing
 import eu.studio742.imago.core.designsystem.i18n.UiText
 import eu.studio742.imago.core.designsystem.i18n.resolve
+import eu.studio742.imago.core.designsystem.i18n.uiPlural
+import eu.studio742.imago.core.model.diagnostics.DiagnosticArea
+import eu.studio742.imago.core.model.diagnostics.DiagnosticOperation
+import eu.studio742.imago.core.model.diagnostics.LocalDiagnostics
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import eu.studio742.imago.core.model.AssetReference
 import eu.studio742.imago.core.model.DEVICE_LIBRARY_ID
 import eu.studio742.imago.core.model.EditRecipe
@@ -74,6 +87,17 @@ interface DeviceCopies {
 
     /** The same render as [saveEdited], written to [destination] instead: what a share hands over. */
     suspend fun renderEdited(asset: AssetUiModel, recipe: EditRecipe, destination: File)
+
+    /**
+     * Runs [work] so that it carries on when the app is left, with the system's notice saying where it
+     * is and offering to cancel. [work] is handed a way to say which photo it is on; [onResult] hears
+     * how it ended, a cancellation from the notice included. Returns false, and does nothing, while
+     * another export runs.
+     */
+    fun runInBackground(
+        work: suspend (onPhase: (UiText) -> Unit) -> UiText?,
+        onResult: (Result<UiText?>) -> Unit,
+    ): Boolean
 }
 
 /** Where the shared originals go: the share menu on Android, a folder the person picks on desktop. */
@@ -108,6 +132,42 @@ internal fun deviceCopyPlan(selection: List<AssetUiModel>, edited: Boolean): Lis
             else -> asset to CopyKind.ORIGINAL
         }
     }
+
+/**
+ * Saves each copy of [plan] with [copies], one at a time, and returns the sentence that counts them. A
+ * photo that fails does not stop the others: a server that lost one original should not cost the whole
+ * selection. Throws when none could be saved.
+ */
+internal suspend fun saveDeviceCopies(
+    plan: List<Pair<AssetUiModel, CopyKind>>,
+    copies: DeviceCopies,
+    onProgress: (UiText) -> Unit,
+): UiText {
+    var failed = 0
+    var failure: Exception? = null
+    plan.forEachIndexed { index, (asset, kind) ->
+        onProgress(uiPlural(Res.plurals.library_selection_saving, plan.size, index + 1, plan.size))
+        try {
+            when (kind) {
+                CopyKind.ORIGINAL -> copies.saveOriginal(asset)
+                CopyKind.EDITED -> copies.saveEdited(asset, checkNotNull(asset.recipe))
+            }
+        } catch (cancelled: CancellationException) {
+            // Cancelling the whole save ends it; a photo's own work cancelled is that photo failing.
+            if (!currentCoroutineContext().isActive) throw cancelled
+            failed++
+            failure = cancelled
+        } catch (error: Exception) {
+            LocalDiagnostics.failure(DiagnosticArea.EXPORT, error, DiagnosticOperation.PHOTO_EXPORT)
+            failed++
+            failure = error
+        }
+    }
+    val saved = plan.size - failed
+    if (saved == 0) throw failure ?: IllegalStateException("No copy could be saved")
+    return if (failed == 0) uiPlural(Res.plurals.library_selection_saved, saved, saved)
+    else uiPlural(Res.plurals.library_selection_saved_some, failed, saved, failed)
+}
 
 /** Asked once for the whole selection, and only when a server photo in it has edits. */
 internal fun deviceCopyNeedsChoice(selection: List<AssetUiModel>): Boolean =
@@ -196,6 +256,16 @@ internal fun SelectionActionsBar(
     onSaveToDevice: () -> Unit,
     onSendToImmich: () -> Unit,
     onRotate: () -> Unit,
+    /** A recipe is copied and the selection has photos to paste it on: "Paste" joins the bar. */
+    canPaste: Boolean = false,
+    onPaste: () -> Unit = {},
+    canApplyRecipe: Boolean = false,
+    onApplyRecipe: () -> Unit = {},
+    canCopyRecipe: Boolean = false,
+    onCopyRecipe: () -> Unit = {},
+    canExportToImmich: Boolean = false,
+    /** Opens the export's choice of place; saving to the gallery is one of them. */
+    onExport: () -> Unit = onSaveToDevice,
 ) {
     ImagoNavBarSurface {
         Row(
@@ -228,6 +298,8 @@ internal fun SelectionActionsBar(
                 cell,
                 onFavorite,
             )
+            // Only while there is something to paste: an action that does nothing has no place on the bar.
+            if (canPaste) SelectionAction(Icons.Outlined.ContentPaste, stringResource(Res.string.library_selection_paste), cell, onPaste)
             SelectionAction(Icons.Outlined.ViewCarousel, stringResource(Res.string.library_selection_compose), cell, onCompose)
             when (albumSlot) {
                 AlbumSlot.ADD -> SelectionAction(
@@ -248,6 +320,20 @@ internal fun SelectionActionsBar(
                                 text = { Text(stringResource(Res.string.library_selection_add_to_album)) },
                                 leadingIcon = { Icon(Icons.Outlined.PhotoAlbum, contentDescription = null) },
                                 onClick = { menu = false; onAddToAlbum() },
+                            )
+                        }
+                        if (canApplyRecipe) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.library_selection_apply_recipe)) },
+                                leadingIcon = { Icon(Icons.Outlined.AutoAwesome, contentDescription = null) },
+                                onClick = { menu = false; onApplyRecipe() },
+                            )
+                        }
+                        if (canCopyRecipe) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.library_selection_copy_recipe)) },
+                                leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null) },
+                                onClick = { menu = false; onCopyRecipe() },
                             )
                         }
                         if (canRotate) {
@@ -278,11 +364,12 @@ internal fun SelectionActionsBar(
                             leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
                             onClick = { menu = false; onRequestDelete() },
                         )
-                        if (canSaveToDevice) {
+                        // The gallery and Immich are both places an export goes: one entry, the place chosen inside.
+                        if (canSaveToDevice || canExportToImmich) {
                             DropdownMenuItem(
-                                text = { Text(stringResource(Res.string.library_selection_save_to_gallery)) },
+                                text = { Text(stringResource(Res.string.library_selection_export)) },
                                 leadingIcon = { Icon(Icons.Outlined.Download, contentDescription = null) },
-                                onClick = { menu = false; onSaveToDevice() },
+                                onClick = { menu = false; onExport() },
                             )
                         }
                         if (canSendToImmich) {
@@ -380,4 +467,62 @@ internal fun SelectionWhichDialog(
 interface PhotoRotation {
     /** The photo's recipe after turning it. */
     suspend fun rotateClockwise(assetId: String, checksum: String): eu.studio742.imago.core.model.EditRecipe
+}
+
+/**
+ * Where the chosen photos go: the gallery, as before, or Immich, each edit stacked with its original.
+ * Only edits go to Immich; how many photos stay out for having none is said before sending.
+ */
+@Composable
+internal fun SelectionExportDialog(
+    canSaveToDevice: Boolean,
+    canExportToImmich: Boolean,
+    count: Int,
+    unedited: Int,
+    originId: String?,
+    onSaveToDevice: () -> Unit,
+    onExportToImmich: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var destination by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = ImagoUi.colors.elevated,
+        title = { Text(pluralStringResource(Res.plurals.library_export_title, count, count)) },
+        text = {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(ImagoSpacing.Md),
+            ) {
+                Text(stringResource(Res.string.library_export_body))
+                if (canSaveToDevice) {
+                    Button(onClick = onSaveToDevice, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(Res.string.library_selection_save_to_gallery))
+                    }
+                }
+                if (canExportToImmich) {
+                    ExportLibrarySelector(originId = originId, onSelected = { destination = it })
+                    Text(
+                        stringResource(Res.string.library_export_immich_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ImagoUi.colors.secondaryText,
+                    )
+                    if (unedited > 0) {
+                        Text(
+                            pluralStringResource(Res.plurals.library_export_unedited, unedited, unedited),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ImagoUi.colors.secondaryText,
+                        )
+                    }
+                    Button(
+                        onClick = { destination?.let(onExportToImmich) },
+                        enabled = destination != null,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(stringResource(Res.string.library_export_immich)) }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.library_cancel)) } },
+    )
 }
