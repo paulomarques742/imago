@@ -71,6 +71,12 @@
     <string name="language_system">Sistema</string>
     <string name="language_english">English</string>
     <string name="language_portuguese">Português</string>
+    <string name="language_danish">Dansk</string>
+    <string name="language_german">Deutsch</string>
+    <string name="language_italian">Italiano</string>
+    <string name="language_russian">Русский</string>
+    <string name="language_ai_notice">Esta tradução foi feita por IA e está a ser revista: até agora, foram verificados %1$s dos textos. Pode ajudar no portal de traduções.</string>
+    <string name="language_ai_open_portal">Ajudar a traduzir</string>
 
 
     <!-- Mensagens que nascem fora da interface (core/model UserMessage) -->

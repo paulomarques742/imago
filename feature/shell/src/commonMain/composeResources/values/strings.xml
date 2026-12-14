@@ -2,17 +2,22 @@
 <!-- Base language: English. Translations live in values-<language>/ with the same keys. -->
 <resources>
     <string name="shell_about_title">About</string>
+    <!-- example %1$s: 0.60.0 -->
     <string name="shell_about_version">Version %1$s</string>
     <string name="shell_news_title">What’s new</string>
+    <!-- example %1$s: 0.60.0 -->
     <string name="shell_news_version">Version %1$s</string>
     <string name="shell_news_close">Continue</string>
     <string name="shell_news_skip">Skip</string>
     <string name="shell_news_next">Next</string>
     <string name="shell_news_start">Get started</string>
+    <!-- example %1$s: 0.60.0 -->
     <string name="shell_news_also_in">Also in version %1$s</string>
     <string name="shell_news_featured">Featured</string>
     <string name="shell_news_support_action">Support IMAGO</string>
     <string name="shell_news_link_translate">Start translating</string>
+    <string name="shell_news_0_61_0_1_title">IMAGO in six languages</string>
+    <string name="shell_news_0_61_0_1_body">IMAGO now speaks Danish, German, Italian and Russian too, besides English and Portuguese. Choose one in Settings › Preferences › Language, or let the app follow the device. Volunteers review the translations: until a language is fully reviewed, a notice under Language says how much is, with a button to help. Russian is already complete, thanks to Andrey.</string>
     <string name="shell_news_0_60_0_1_title">Import from a camera or card</string>
     <string name="shell_news_0_60_0_1_body">Plug in a camera by cable, or pick a card, a disk or a folder, and see the photos by day, with the ones already on the server marked. Import into Immich, into an album or onto the device itself, with the RAW and JPEG of the same shot stacked.</string>
     <string name="shell_news_0_60_0_2_title">Import without waiting</string>

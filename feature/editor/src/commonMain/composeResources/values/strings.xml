@@ -68,6 +68,8 @@
     <string name="editor_recipe_link_open_failed">Couldn’t open the link. Check your connection and try again.</string>
     <string name="editor_recipe_import_gaps">%1$s: %2$s</string>
     <string name="editor_recipe_gap_item">%1$s (%2$s)</string>
+    <!-- example %1$s: Exposure -->
+    <!-- example %2$s: 150 -->
     <string name="editor_recipe_gap_limited">%1$s brought into range (was %2$s)</string>
     <string name="editor_recipe_gap_reason_not_in_app">not in IMAGO</string>
     <string name="editor_recipe_gap_reason_not_imported">not imported</string>
@@ -114,6 +116,8 @@
     <string name="editor_share_edited">Share</string>
     <string name="editor_phase_reading">Reading the original…</string>
     <string name="editor_phase_decoding">Decoding at full resolution…</string>
+    <!-- example %1$s: 6000 -->
+    <!-- example %2$s: 4000 -->
     <string name="editor_phase_processing">Processing %1$s × %2$s pixels…</string>
     <string name="editor_phase_encoding">Creating the final JPEG…</string>
     <string name="editor_jpeg_encode_failed_android">Android couldn’t encode the JPEG.</string>
@@ -129,9 +133,16 @@
     <string name="editor_history_lut_removed">Removed</string>
     <string name="editor_grading_blending">Blending</string>
     <string name="editor_grading_balance">Balance</string>
+    <!-- example %1$s: 210° -->
     <string name="editor_hue_value">Hue %1$s</string>
+    <!-- example %1$s: 35 -->
     <string name="editor_sat_value">Sat %1$s</string>
+    <!-- example %1$s: 210° -->
+    <!-- example %2$s: 35 -->
     <string name="editor_hue_sat_value">Hue %1$s · Sat %2$s</string>
+    <!-- example %1$s: Shadows -->
+    <!-- example %2$s: 210° -->
+    <!-- example %3$s: 35 -->
     <string name="editor_wheel_description">%1$s wheel: hue %2$s, saturation %3$s</string>
     <string name="editor_history">History</string>
     <string name="editor_versions">Versions</string>
@@ -163,6 +174,7 @@
     <string name="editor_reset_to_open">To open</string>
     <string name="editor_reset_to_open_body">As the photo was when it was opened</string>
     <string name="editor_history_empty">No changes to this photo yet.</string>
+    <!-- example %2$s: Today, 4:30 PM -->
     <string name="editor_conflict_version">Version from %1$s · %2$s</string>
     <string name="editor_conflict_hint">Lost a conflict · tap to apply</string>
     <string name="editor_back_to_adjustments">Back to adjustments</string>
@@ -176,6 +188,7 @@
     <string name="editor_gallery_permission_needed">Saving to the gallery on Android 9 needs permission.</string>
     <string name="editor_state_cropping">Cropping</string>
     <string name="editor_state_fit">Fit to screen</string>
+    <!-- example %1$s: 2.5 -->
     <string name="editor_state_zoom">Zoomed %1$s times</string>
     <string name="editor_action_zoom_in">Zoom in</string>
     <string name="editor_action_fit">Fit to screen</string>
@@ -314,6 +327,7 @@
     <string name="editor_crop_aspect_description">Crop aspect ratio. Drag the frame’s edges to adjust it, or the photo to move it underneath.</string>
     <string name="editor_aspect_free">Free</string>
     <string name="editor_rotate_90">Rotate 90 degrees</string>
+    <!-- example %1$s: 90 -->
     <string name="editor_rotate_90_now">Rotate 90 degrees, now at %1$s degrees</string>
     <string name="editor_flip_horizontal">Flip horizontal</string>
     <string name="editor_flip_vertical">Flip vertical</string>
@@ -373,7 +387,9 @@
     <string name="editor_history_mask_named">Mask · %1$s</string>
     <string name="editor_history_manual">Manual adjustment</string>
     <string name="editor_history_reset_f">Reset</string>
+    <!-- example %1$s: Blue -->
     <string name="editor_history_hsl">HSL · %1$s</string>
+    <!-- example %1$s: Shadows -->
     <string name="editor_history_grading">Grading · %1$s</string>
     <string name="editor_history_hue_saturation">Hue and saturation</string>
     <string name="editor_history_all_wheels">All wheels</string>
@@ -415,6 +431,7 @@
     <string name="editor_history_recipe">Recipe</string>
     <string name="editor_history_recipe_applied">Recipe applied</string>
     <string name="editor_history_batch">Applied to a selection</string>
+    <!-- example %1$s: 8 -->
     <string name="editor_masks_max">You can have at most %1$s masks per photo.</string>
     <string name="editor_history_mask_created">Created</string>
     <string name="editor_history_mask_removed">Removed</string>
@@ -437,8 +454,13 @@
     <string name="editor_mask_hide_overlay">Stop showing the mask</string>
     <string name="editor_mask_show_overlay">Show the mask</string>
     <string name="editor_mask_empty">Empty</string>
+    <!-- example %1$s: Linear -->
     <string name="editor_mask_summary_none">%1$s · no adjustments</string>
+    <!-- example %1$s: Linear -->
+    <!-- example %2$s: Exposure -->
     <string name="editor_mask_summary_one">%1$s · %2$s</string>
+    <!-- example %1$s: Linear -->
+    <!-- example %2$s: 3 -->
     <string name="editor_mask_summary_many">%1$s · %2$s adjustments</string>
     <string name="editor_mask_add">Add</string>
     <string name="editor_mask_subtract">Subtract</string>
@@ -455,6 +477,7 @@
     <string name="editor_mask_shape_intersected">Intersected · %1$s</string>
     <string name="editor_mask_shape_invert_named">Invert the shape %1$s</string>
     <string name="editor_mask_shape_delete_named">Remove the shape %1$s</string>
+    <!-- example %1$s: 32 -->
     <string name="editor_mask_components_max">A photo’s masks can have at most %1$s shapes together.</string>
     <string name="editor_history_mask_shape_added">Shape added</string>
     <string name="editor_history_mask_shape_subtracted">Shape subtracted</string>
@@ -479,6 +502,7 @@
     <string name="editor_mask_background">Background</string>
     <string name="editor_mask_finding_subject">Finding the subject…</string>
     <string name="editor_mask_finding_sky">Finding the sky…</string>
+    <!-- example %1$s: 42% -->
     <string name="editor_mask_model_downloading">Downloading the model… %1$s</string>
     <string name="editor_history_mask_generated">Generated</string>
     <string name="editor_mask_generation_failed">Couldn’t generate this mask.</string>
@@ -486,7 +510,10 @@
     <string name="editor_range_color_hint">Tap the photo to pick a color, or drag over an area to pick its colors.</string>
     <string name="editor_range_luminance_hint">Tap the photo to pick a brightness, or drag over an area to pick its range.</string>
     <string name="editor_range_add_samples">Add samples</string>
+    <!-- example %1$s: 2 -->
+    <!-- example %2$s: 5 -->
     <string name="editor_range_samples_count">%1$s of %2$s</string>
+    <!-- example %1$s: 2 -->
     <string name="editor_range_sample_remove">Remove sample %1$s</string>
     <string name="editor_range_refine">Refine</string>
     <string name="editor_range_luminance">Range</string>
@@ -536,6 +563,7 @@
     <string name="editor_empty_filters">No filters available.</string>
     <string name="editor_empty_favorites">You haven’t marked any recipe as a favorite yet.</string>
     <string name="editor_empty_recent">You haven’t applied any recipe yet.</string>
+    <!-- example %1$s: +1.5 -->
     <string name="editor_straighten_state">%1$s degrees</string>
     <string name="editor_rotate_half_right">Rotate half a degree right</string>
     <string name="editor_rotate_half_left">Rotate half a degree left</string>
@@ -543,10 +571,13 @@
     <string name="editor_format_unsupported_desktop">This original’s format can’t be read on the computer. Export it from the phone.</string>
     <string name="editor_phase_applying">Applying the recipe…</string>
     <string name="editor_phase_writing">Saving the JPEG…</string>
+    <!-- example %1$s: IMG_2041.jpg -->
     <string name="editor_export_saved_to">Export saved to %1$s.</string>
     <string name="editor_save_as">Save as…</string>
     <string name="editor_original_saved_to_gallery">Original saved to Pictures/IMAGO.</string>
+    <!-- example %1$s: IMG_2041.jpg -->
     <string name="editor_original_saved_to">Original saved to %1$s.</string>
+    <!-- example %1$s: 4:30 PM -->
     <string name="editor_today_at">Today, %1$s</string>
     <string name="editor_history_date_pattern">MMM d</string>
     <string name="editor_builtin_golden_hour">Golden Hour</string>
@@ -647,6 +678,7 @@
     <string name="reel_order_recipe">Panel by panel</string>
     <string name="reel_title_hint">Title (optional)</string>
     <string name="reel_export">Export video</string>
+    <!-- example %1$s: 42% -->
     <string name="reel_progress">Making the video… %1$s</string>
     <string name="reel_saved_gallery">Video saved to Pictures/IMAGO.</string>
     <string name="reel_saved_file">Video saved.</string>

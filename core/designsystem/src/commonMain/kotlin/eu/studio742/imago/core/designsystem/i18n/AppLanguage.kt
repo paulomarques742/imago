@@ -16,12 +16,20 @@ import java.util.Locale
  *
  * English is the base of the resources (`composeResources/values`): whoever has the device in a
  * language that is not here sees the app in English. Portuguese is European Portuguese (`values-pt`).
+ * Danish, German, Italian and Russian started as AI drafts that people review on the translation
+ * portal ([TranslationReview]).
  */
 enum class AppLanguage(val tag: String, private val defaultLocale: Locale) {
     ENGLISH("en", Locale.ENGLISH),
     // `Locale.of` only exists from Java 19; the project compiles for 17.
     @Suppress("DEPRECATION")
-    PORTUGUESE("pt", Locale("pt", "PT"));
+    PORTUGUESE("pt", Locale("pt", "PT")),
+    @Suppress("DEPRECATION")
+    DANISH("da", Locale("da")),
+    GERMAN("de", Locale.GERMAN),
+    ITALIAN("it", Locale.ITALIAN),
+    @Suppress("DEPRECATION")
+    RUSSIAN("ru", Locale("ru"));
 
     /** The BCP 47 tag to give the system: Portuguese is European Portuguese, and the system has to know. */
     val localeTag: String get() = defaultLocale.toLanguageTag()
@@ -43,6 +51,16 @@ enum class LanguagePreference(val language: AppLanguage?) {
     SYSTEM(null),
     ENGLISH(AppLanguage.ENGLISH),
     PORTUGUESE(AppLanguage.PORTUGUESE),
+    DANISH(AppLanguage.DANISH),
+    GERMAN(AppLanguage.GERMAN),
+    ITALIAN(AppLanguage.ITALIAN),
+    RUSSIAN(AppLanguage.RUSSIAN),
+    ;
+
+    companion object {
+        /** The choice that names [language]. */
+        fun of(language: AppLanguage): LanguagePreference = entries.first { it.language == language }
+    }
 }
 
 /**

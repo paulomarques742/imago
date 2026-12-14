@@ -51,10 +51,7 @@ class AndroidLanguageSettings @Inject constructor(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val chosen = context.getSystemService(LocaleManager::class.java).applicationLocales
             if (chosen.isEmpty) return LanguagePreference.SYSTEM
-            return when (AppLanguage.of(chosen[0])) {
-                AppLanguage.ENGLISH -> LanguagePreference.ENGLISH
-                AppLanguage.PORTUGUESE -> LanguagePreference.PORTUGUESE
-            }
+            return LanguagePreference.of(AppLanguage.of(chosen[0]))
         }
         return preferences.getString(KEY, null)
             ?.let { name -> LanguagePreference.entries.firstOrNull { it.name == name } }

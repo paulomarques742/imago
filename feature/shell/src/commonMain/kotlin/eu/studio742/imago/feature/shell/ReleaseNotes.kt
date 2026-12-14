@@ -45,11 +45,14 @@ import eu.studio742.imago.feature.shell.resources.Res
 import androidx.compose.material.icons.outlined.SdCard
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Translate
 import eu.studio742.imago.feature.shell.resources.shell_news_link_translate
 import eu.studio742.imago.feature.shell.resources.shell_news_0_60_0_6_url
 import eu.studio742.imago.feature.shell.resources.shell_news_0_60_0_1_title
 import eu.studio742.imago.feature.shell.resources.shell_news_0_60_0_1_body
+import eu.studio742.imago.feature.shell.resources.shell_news_0_61_0_1_body
+import eu.studio742.imago.feature.shell.resources.shell_news_0_61_0_1_title
 import eu.studio742.imago.feature.shell.resources.shell_news_0_60_0_2_title
 import eu.studio742.imago.feature.shell.resources.shell_news_0_60_0_2_body
 import eu.studio742.imago.feature.shell.resources.shell_news_0_60_0_3_title
@@ -246,6 +249,20 @@ internal class Release(
  * A version without an entry — a fix nobody would notice — opens nothing after the update.
  */
 internal val Releases: List<Release> = listOf(
+    Release(
+        AppVersion(0, 61, 0),
+        pages = listOf(
+            NewsPage(Icons.Outlined.Language, Res.string.shell_news_0_61_0_1_title, Res.string.shell_news_0_61_0_1_body, featured = true),
+            // The translation portal page of 0.60.0, as it was: the languages came out of it.
+            NewsPage(
+                Icons.Outlined.Translate,
+                Res.string.shell_news_0_60_0_6_title,
+                Res.string.shell_news_0_60_0_6_body,
+                link = NewsLink(Res.string.shell_news_link_translate, Res.string.shell_news_0_60_0_6_url),
+            ),
+            NewsPage(Icons.Filled.Favorite, Res.string.shell_news_0_50_0_8_title, Res.string.shell_news_0_50_0_8_body, support = true),
+        ),
+    ),
     Release(
         AppVersion(0, 60, 0),
         pages = listOf(

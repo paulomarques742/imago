@@ -80,6 +80,8 @@
     <string name="library_edited_in_immich">Edited in Immich</string>
     <string name="library_refreshing">Refreshing the library…</string>
     <string name="library_refreshing_album">Updating the album…</string>
+    <!-- example %1$s: 3 -->
+    <!-- example %2$s: 12 -->
     <string name="library_syncing_timeline">Syncing the timeline · %1$s of %2$s months</string>
     <string name="library_load_failed">Couldn’t load the library.</string>
     <string name="library_retry">Try again</string>
@@ -89,11 +91,16 @@
     <string name="library_no_recent">Nothing from the last 30 days.</string>
     <string name="library_empty_view">Nothing in this view.</string>
     <string name="library_saved">Library saved.</string>
+    <!-- example %1$s: asset.upload, album.create -->
     <string name="library_saved_limited">Library saved. The key leaves out %1$s: what needs it will say so when you try it.</string>
     <string name="library_save_failed">Couldn’t save the library.</string>
+    <!-- example %1$s: 2.6.0 -->
     <string name="library_connection_ok">Connection available · Immich %1$s</string>
+    <!-- example %1$s: 2.6.0 -->
+    <!-- example %2$s: album.create -->
     <string name="library_connection_ok_limited">Connection available · Immich %1$s · the key leaves out %2$s</string>
     <string name="library_connect_failed">Couldn’t connect.</string>
+    <!-- example %1$s: 2.6.0 -->
     <string name="library_address_added">Address added · Immich %1$s</string>
     <string name="library_address_add_failed">Couldn’t add the address.</string>
     <string name="library_libraries_selected">Libraries · %1$s</string>
@@ -104,8 +111,10 @@
     <string name="library_libraries">Libraries</string>
     <string name="library_name">Name</string>
     <string name="library_verify_save">Verify and save</string>
+    <!-- example %1$s: 2 -->
     <string name="library_addresses_count">%1$s addresses · uses the first one that responds</string>
     <string name="library_disconnected">Disconnected · edits and projects kept</string>
+    <!-- example %1$s: 3f2a9c1e -->
     <string name="library_unnamed">Unlinked library · %1$s</string>
     <string name="library_edit">Edit</string>
     <string name="library_connect">Connect</string>
@@ -120,8 +129,11 @@
     <string name="library_address_responded">Responded in the last test</string>
     <string name="library_address_no_response">No response in the last test</string>
     <string name="library_address_untested">Not tested yet</string>
+    <!-- example %1$s: https://photos.example.com -->
     <string name="library_move_up">Move %1$s up</string>
+    <!-- example %1$s: https://photos.example.com -->
     <string name="library_move_down">Move %1$s down</string>
+    <!-- example %1$s: https://photos.example.com -->
     <string name="library_remove_address">Remove %1$s</string>
     <string name="library_new_address">New address</string>
     <string name="library_add_address">Add address</string>
@@ -304,6 +316,7 @@
         <item quantity="one">%1$d couldn’t be added to “%2$s”.</item>
         <item quantity="other">%1$d couldn’t be added to “%2$s”.</item>
     </plurals>
+    <!-- example %2$d: (quantity) -->
     <plurals name="library_album_created">
         <item quantity="one">Album “%1$s” created with %2$d item.</item>
         <item quantity="other">Album “%1$s” created with %2$d items.</item>
@@ -502,6 +515,7 @@
     <string name="connection_show_values">Show values</string>
     <string name="connection_hide_values">Hide values</string>
     <string name="connection_cloudflare_access">Cloudflare Access token</string>
+    <!-- example %1$s: https://photos.example.com -->
     <string name="connection_address_settings">Connection options for %1$s</string>
     <string name="connection_save_options">Verify and save options</string>
     <string name="connection_options_saved">Connection options saved.</string>
@@ -513,8 +527,10 @@
     <string name="connection_certificate_use">Use certificate</string>
     <string name="connection_certificate_remove">Remove certificate</string>
     <string name="connection_certificate_for">%1$s, issued by %2$s</string>
+    <!-- example %1$s: Dec 12, 2027 -->
     <string name="connection_certificate_valid_until">Valid until %1$s</string>
     <string name="connection_certificate_days_left">Expires in %1$d days. Import a new certificate before then.</string>
+    <!-- example %1$s: Dec 12, 2026 -->
     <string name="connection_certificate_expired_on">Expired on %1$s. The server refuses this device until a new certificate is imported.</string>
     <string name="connection_certificate_failed">Couldn’t read the certificate.</string>
     <string name="connection_certificate_filter">Client certificates</string>
@@ -548,6 +564,7 @@
     <string name="community_change_name">Change public name</string>
     <string name="community_version">App version</string>
     <string name="community_device">Device and OS version</string>
+    <!-- example %1$s: 0.60.0 -->
     <string name="community_version_value">App version: %1$s</string>
     <string name="community_device_value">Device: %1$s</string>
     <string name="community_add_images">Add images</string>
@@ -647,6 +664,8 @@
     <string name="library_import_choose_album">Choose an album</string>
     <string name="library_import_mode">How</string>
     <string name="library_import_mode_copy">Copy to the device first</string>
+    <!-- example %1$s: 4.2 GB -->
+    <!-- example %2$s: 18 GB -->
     <string name="library_import_mode_copy_hint">You can unplug the source once it’s copied. Needs %1$s; %2$s free.</string>
     <string name="library_import_mode_direct">Send straight from the source</string>
     <string name="library_import_mode_direct_hint">Uses no space, but keep the source plugged in until the end.</string>
@@ -657,6 +676,7 @@
     <string name="library_import_paused">Import paused. It goes on when you resume it.</string>
     <string name="library_import_close">Close</string>
     <string name="library_import_open">Imports</string>
+    <!-- example %1$s: 4.2 GB -->
     <string name="library_import_size">%1$s chosen</string>
     <plurals name="library_import_new_of">
         <item quantity="one">%1$d new of %2$d</item>

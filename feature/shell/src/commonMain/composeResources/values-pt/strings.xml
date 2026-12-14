@@ -13,6 +13,8 @@
     <string name="shell_news_featured">Destaque</string>
     <string name="shell_news_support_action">Apoiar o IMAGO</string>
     <string name="shell_news_link_translate">Começar a traduzir</string>
+    <string name="shell_news_0_61_0_1_title">O IMAGO em seis línguas</string>
+    <string name="shell_news_0_61_0_1_body">O IMAGO passa a falar também dinamarquês, alemão, italiano e russo, além de inglês e português. Escolha em Definições › Preferências › Idioma, ou deixe a app seguir o aparelho. As traduções são revistas por voluntários: enquanto uma língua não está revista por inteiro, um aviso por baixo de Idioma diz quanto já está, com um botão para ajudar. O russo já está completo, graças ao Andrey.</string>
     <string name="shell_news_0_60_0_1_title">Importar de uma máquina ou cartão</string>
     <string name="shell_news_0_60_0_1_body">Ligue uma máquina pelo cabo, ou escolha um cartão, um disco ou uma pasta, e veja as fotos por dia, com as que já estão no servidor marcadas. Importe para o Immich, para um álbum ou para o próprio aparelho, com o RAW e o JPEG do mesmo disparo empilhados.</string>
     <string name="shell_news_0_60_0_2_title">Importar sem esperar</string>

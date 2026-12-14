@@ -16,6 +16,7 @@
     <string name="composer_exporting">Exporting composition</string>
     <string name="composer_cancel">Cancel</string>
     <string name="composer_video_needs_mp4">Pages with video must be exported as MP4.</string>
+    <!-- example %1$s: IMG_2041.jpg -->
     <string name="composer_decode_failed">Couldn’t decode %1$s.</string>
     <string name="composer_page_has_no_video">This page has no video.</string>
     <string name="composer_add_to_composition">Add to a composition</string>
@@ -27,6 +28,7 @@
     <string name="composer_brand_primary_font">Primary font</string>
     <string name="composer_brand_secondary_font">Secondary font</string>
     <string name="composer_brand_main_color">Main color</string>
+    <!-- example %1$s: 2 -->
     <string name="composer_color_n">Color %1$s</string>
     <string name="composer_new_color">New color</string>
     <string name="composer_back_to_composer">Back to composer</string>
@@ -91,10 +93,12 @@
     <string name="composer_brand_tap_selected">Tap a color to apply it to the selected element.</string>
     <string name="composer_apply_brand_color">Apply brand color</string>
     <string name="composer_save_photo_as_logo">Save the selected photo as a logo</string>
+    <!-- example %1$s: logo.png -->
     <string name="composer_insert_logo">Insert logo · %1$s</string>
     <string name="composer_edit_brand">Edit brand</string>
     <string name="composer_send_to_immich_on">✓ Also send copies to Immich</string>
     <string name="composer_send_to_immich">Also send copies to Immich</string>
+    <!-- example %1$s: 2 -->
     <string name="composer_background_page">Background · page %1$s</string>
     <string name="composer_apply_to_all">Apply to all</string>
     <string name="composer_this_page_only">This page only</string>
@@ -124,6 +128,7 @@
     <string name="composer_choose_media">Choose media</string>
     <string name="composer_select">Select</string>
     <string name="composer_add_media">Add media</string>
+    <!-- example %1$s: 3 -->
     <string name="composer_many_selected_hint">%1$s elements · align them to each other or move them together</string>
     <string name="composer_multi_select_hint">Multiple selection: tap elements to add or remove them.</string>
     <string name="composer_selected_hint">%1$s · drag the handles to resize and rotate</string>
@@ -167,6 +172,7 @@
     <string name="composer_stop_repeating">Stop repeating</string>
     <string name="composer_duplicate">Duplicate</string>
     <string name="composer_delete">Delete</string>
+    <!-- example %1$s: 3 -->
     <string name="composer_elements_deleted">%1$s elements deleted</string>
     <string name="composer_element_deleted">Deleted: %1$s</string>
     <string name="composer_mask_hint">Drag the image to choose what stays inside the mask. Pinch to zoom.</string>
@@ -185,10 +191,15 @@
     <string name="composer_loop">Loop</string>
     <string name="composer_timeline">Timeline</string>
     <string name="composer_timeline_hint">Drag a clip to move it and its edges to trim it. The gold line is where the video ends.</string>
+    <!-- example %1$s: 12.5 -->
     <string name="composer_timeline_length">%1$s s</string>
     <string name="composer_timeline_video_end">Video end</string>
     <string name="composer_clip_sound_on">%1$s: sound on</string>
     <string name="composer_clip_sound_off">%1$s: sound off</string>
+    <!-- example %1$s: VID_0193.mp4 -->
+    <!-- example %2$s: 1.0 -->
+    <!-- example %3$s: 8.5 -->
+    <!-- example %4$s: 0.0 -->
     <string name="composer_clip_description">%1$s, plays from %2$s s to %3$s s of the video, starts at %4$s s</string>
     <string name="composer_clip_move_earlier">Start earlier</string>
     <string name="composer_clip_move_later">Start later</string>
@@ -203,7 +214,11 @@
     <string name="composer_video_quality_standard">Standard</string>
     <string name="composer_video_quality_high">High</string>
     <string name="composer_video_quality_maximum">Maximum</string>
+    <!-- example %1$s: 1080 -->
+    <!-- example %2$s: 1920 -->
     <string name="composer_video_quality_detail">%1$s × %2$s · MP4</string>
+    <!-- example %1$s: 1080 -->
+    <!-- example %2$s: 1920 -->
     <string name="composer_video_quality_detail_finer">%1$s × %2$s · MP4 · less compression</string>
     <string name="composer_image_format_jpeg">JPEG</string>
     <string name="composer_image_format_png">PNG</string>
@@ -219,14 +234,18 @@
     <string name="composer_delete_element">Delete element</string>
     <string name="composer_reorder_named">Reorder %1$s</string>
     <string name="composer_solid_color">Solid color</string>
+    <!-- example %1$s: 45 -->
     <string name="composer_gradient_angle">Gradient · %1$s°</string>
     <string name="composer_photo">Photo</string>
+    <!-- example %1$s: 8 -->
     <string name="composer_photo_blur">Photo · blur %1$s</string>
+    <!-- example %1$s: 2 -->
     <string name="composer_page_n">Page %1$s</string>
     <string name="composer_new">New</string>
     <string name="composer_move_back">Move back</string>
     <string name="composer_move_forward">Move forward</string>
     <string name="composer_safe_zones">Safe zones</string>
+    <!-- example %1$s: 2 -->
     <string name="composer_page_deleted">Page %1$s deleted</string>
     <string name="composer_choose_background">Choose background</string>
     <string name="composer_background_photos_only">The background only accepts photos.</string>
@@ -236,12 +255,15 @@
     <string name="composer_replace_media_placeholders">Replace media with placeholders</string>
     <string name="composer_save">Save</string>
     <string name="composer_media_slot">Media slot</string>
+    <!-- example %1$s: IMG_2041.jpg -->
     <string name="composer_photo_named">Photo %1$s</string>
+    <!-- example %1$s: VID_0193.mp4 -->
     <string name="composer_video_named">Video %1$s</string>
     <string name="composer_text_named">Text: %1$s</string>
     <string name="composer_freehand">Freehand drawing</string>
     <string name="composer_media_elsewhere">On another device, or in a library not linked yet</string>
     <string name="composer_media_unavailable">Content unavailable</string>
+    <!-- example %1$s: 20 -->
     <string name="composer_max_pages">The maximum is %1$s pages.</string>
     <string name="composer_insert_page_blocked">Gather or split the elements that cross this divider before inserting the page.</string>
     <string name="composer_needs_one_page">The composition needs at least one page.</string>
@@ -251,6 +273,7 @@
     <string name="composer_background_must_be_photo">The background has to be a photo.</string>
     <string name="composer_select_photo_for_background">Select a photo to use as the background.</string>
     <string name="composer_photo_added_to_logos">The photo was added to the brand logos.</string>
+    <!-- example %1$s: 4 -->
     <string name="composer_videos_per_page_limit">Not everything fit: each page holds only %1$s videos.</string>
     <string name="composer_distribute_needs_three">Choose at least three elements to distribute them.</string>
     <string name="composer_group_needs_two">Choose at least two elements to group them.</string>
@@ -291,14 +314,22 @@
     <string name="composer_same_as_file">Same as file</string>
     <string name="composer_width">Width</string>
     <string name="composer_height">Height</string>
+    <!-- example %1$s: 240 -->
+    <!-- example %2$s: 4096 -->
+    <!-- example %3$s: 1080 -->
+    <!-- example %4$s: 1350 -->
     <string name="composer_custom_size_hint">Between %1$s and %2$s px per side · current page %3$s × %4$s</string>
     <string name="composer_video_open_failed">Couldn’t open the video.</string>
     <string name="composer_play_in_windows">Play in Windows</string>
+    <!-- example %1$s: IMG_2041.jpg -->
     <string name="composer_read_failed">Couldn’t read %1$s.</string>
+    <!-- example %1$s: IMG_2041.jpg -->
     <string name="composer_prepare_failed">Couldn’t prepare %1$s.</string>
+    <!-- example %1$s: 413 -->
     <string name="composer_server_refused_image">The server refused the image (%1$s).</string>
     <string name="composer_ffmpeg_unavailable">FFmpeg unavailable. Set IMAGO_FFMPEG to the executable.</string>
     <string name="composer_video_timeout">Video processing took too long.</string>
+    <!-- example %1$s: 1 -->
     <string name="composer_video_failed">Couldn’t process this video (code %1$s).</string>
     <string name="composer_format_story_9_16">Story / Reel 9:16</string>
     <string name="composer_format_feed_4_5">Feed 4:5</string>
@@ -344,10 +375,14 @@
     <string name="composer_duplicate_failed">Couldn’t duplicate the composition.</string>
     <string name="composer_open_failed">Couldn’t open the composition.</string>
     <string name="composer_copy_name">%1$s — copy</string>
+    <!-- example %1$s: 2 -->
+    <!-- example %2$s: (quantity) -->
     <plurals name="composer_export_progress">
         <item quantity="one">%1$s of %2$s page</item>
         <item quantity="other">%1$s of %2$s pages</item>
     </plurals>
+    <!-- example %1$s: Feed 4:5 -->
+    <!-- example %2$s: (quantity) -->
     <plurals name="composer_format_pages">
         <item quantity="one">%1$s · %2$s page</item>
         <item quantity="other">%1$s · %2$s pages</item>
@@ -460,6 +495,7 @@
     <string name="composer_frame_roughness">Roughness</string>
     <string name="composer_frame_new_edge">New torn edge</string>
     <string name="composer_frame_remove">Remove cutout and decoration</string>
+    <!-- example %1$s: 1.5 -->
     <string name="composer_frame_ratio_value">%1$s×</string>
     <string name="composer_frame_pixels_value">%1$d px</string>
     <string name="composer_text_styles">Text styles</string>
@@ -474,6 +510,7 @@
     <string name="composer_cutout_hint">Draw a box around what to keep. Tap a part to keep it or leave it out.</string>
     <string name="composer_cutout_whole_photo">Whole photo</string>
     <string name="composer_cutout_finding">Finding the subject…</string>
+    <!-- example %1$s: 42% -->
     <string name="composer_cutout_downloading">Downloading the model… %1$s</string>
     <string name="composer_cutout_failed">Couldn’t remove this photo’s background.</string>
     <string name="composer_cutout_nothing_found">Nothing stands out here. Draw a box around what to keep.</string>

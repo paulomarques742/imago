@@ -25,6 +25,15 @@ import eu.studio742.imago.core.designsystem.resources.appearance_light
 import eu.studio742.imago.core.designsystem.resources.appearance_system
 import eu.studio742.imago.core.designsystem.resources.appearance_title
 import eu.studio742.imago.core.designsystem.resources.language_english
+import eu.studio742.imago.core.designsystem.resources.language_ai_notice
+import eu.studio742.imago.core.designsystem.resources.language_ai_open_portal
+import eu.studio742.imago.core.designsystem.resources.language_danish
+import eu.studio742.imago.core.designsystem.resources.language_german
+import eu.studio742.imago.core.designsystem.resources.language_italian
+import eu.studio742.imago.core.designsystem.resources.language_russian
+import eu.studio742.imago.core.designsystem.i18n.AppLanguage
+import eu.studio742.imago.core.designsystem.i18n.LocalAppLocale
+import eu.studio742.imago.core.designsystem.i18n.TranslationReview
 import eu.studio742.imago.core.designsystem.resources.language_portuguese
 import eu.studio742.imago.core.designsystem.resources.language_system
 import eu.studio742.imago.core.designsystem.resources.language_title
@@ -62,6 +71,10 @@ import eu.studio742.imago.core.designsystem.ImagoBrandMark
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.ui.platform.LocalUriHandler
+import eu.studio742.imago.core.model.diagnostics.DiagnosticArea
+import eu.studio742.imago.core.model.diagnostics.DiagnosticOperation
+import eu.studio742.imago.core.model.diagnostics.LocalDiagnostics
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import eu.studio742.imago.core.designsystem.CollapsibleSettingsCard
@@ -624,6 +637,10 @@ private fun LanguageSetting() {
         LanguagePreference.SYSTEM to CommonRes.string.language_system,
         LanguagePreference.ENGLISH to CommonRes.string.language_english,
         LanguagePreference.PORTUGUESE to CommonRes.string.language_portuguese,
+        LanguagePreference.DANISH to CommonRes.string.language_danish,
+        LanguagePreference.GERMAN to CommonRes.string.language_german,
+        LanguagePreference.ITALIAN to CommonRes.string.language_italian,
+        LanguagePreference.RUSSIAN to CommonRes.string.language_russian,
     )
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(ImagoSpacing.Md)) {
@@ -643,6 +660,26 @@ private fun LanguageSetting() {
             }
         }
     }
+    val language = AppLanguage.of(LocalAppLocale.current)
+    TranslationReview.reviewedPercent[language]?.takeIf { it < 100 }?.let { percent ->
+        AiTranslationNotice(language, percent)
+    }
+}
+
+/** The language on screen began as AI drafts: how much people have checked, and where to help. */
+@Composable
+private fun AiTranslationNotice(language: AppLanguage, percent: Int) {
+    val uri = LocalUriHandler.current
+    var linkFailed by remember { mutableStateOf(false) }
+    val reviewed = java.text.NumberFormat.getPercentInstance(LocalAppLocale.current).format(percent / 100.0)
+    Text(stringResource(CommonRes.string.language_ai_notice, reviewed),
+        style = MaterialTheme.typography.bodySmall, color = ImagoUi.colors.secondaryText)
+    OutlinedButton(onClick = {
+        linkFailed = runCatching { uri.openUri(TranslationReview.portalUrl(language)) }.onFailure {
+            LocalDiagnostics.failure(DiagnosticArea.INTERFACE, it, DiagnosticOperation.OPEN_LINK)
+        }.isFailure
+    }) { Text(stringResource(CommonRes.string.language_ai_open_portal)) }
+    if (linkFailed) Text(stringResource(Res.string.community_link_failed), color = ImagoUi.colors.error)
 }
 
 @Composable

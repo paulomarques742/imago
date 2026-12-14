@@ -4,7 +4,7 @@ import eu.studio742.imago.core.model.FolderTransfer
 import eu.studio742.imago.core.model.RecipePart
 
 enum class DiagnosticLibraryKind { UNKNOWN, DEVICE, IMMICH, UNIFIED, OPENED_FILE }
-enum class DiagnosticLanguage { UNKNOWN, SYSTEM, ENGLISH, PORTUGUESE }
+enum class DiagnosticLanguage { UNKNOWN, SYSTEM, ENGLISH, PORTUGUESE, DANISH, GERMAN, ITALIAN, RUSSIAN }
 enum class DiagnosticMediaAccess { UNKNOWN, FULL, SELECTED, ONE_TYPE, NONE, FOLDERS }
 enum class DiagnosticReelStyle { PANEL, PILL, LIST }
 

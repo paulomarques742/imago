@@ -35,6 +35,17 @@ class TranslationFilesTest {
         }
     }
 
+    @Test fun everyLanguageOfTheAppHasItsTextsInEveryModuleAndInTheAndroidList() {
+        val locales = File(root, "app/src/main/res/xml/locales_config.xml").readText()
+        AppLanguage.entries.filter { it != AppLanguage.ENGLISH }.forEach { language ->
+            resourceFolders.forEach { folder ->
+                assertTrue("${folder.relativeTo(root)}: values-${language.tag} is missing",
+                    File(folder, "values-${language.tag}/strings.xml").isFile)
+            }
+            assertTrue("locales_config.xml: ${language.localeTag} is missing", "\"${language.localeTag}\"" in locales)
+        }
+    }
+
     @Test fun translationsHaveTheSameKeysAndArgumentsAsEnglish() {
         val problems = mutableListOf<String>()
         resourceFolders.forEach { folder ->

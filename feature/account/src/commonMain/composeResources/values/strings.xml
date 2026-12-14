@@ -12,6 +12,7 @@
     <string name="account_title">Account</string>
     <string name="account_unavailable">Accounts aren’t available in this version of the app.</string>
     <string name="account_confirm_email_title">Confirm your email</string>
+    <!-- example %1$s: ana@example.com -->
     <string name="account_confirm_email_body">We sent a link to %1$s. Open it on this device. If you open it somewhere else, come back here and sign in with your email and password.</string>
     <string name="account_email">Email</string>
     <string name="account_password">Password</string>
@@ -30,6 +31,7 @@
     <string name="account_try_again">Try again</string>
     <string name="account_devices_empty">The account has no devices yet.</string>
     <string name="account_refresh">Refresh</string>
+    <!-- example %1$s: Sep 24, 4:30 PM -->
     <string name="account_last_seen">Seen %1$s</string>
     <string name="account_remove">Remove</string>
     <string name="account_your_data">Your data</string>
@@ -56,12 +58,14 @@
     <string name="account_seen_a_while_ago">a while ago</string>
     <string name="account_sync_now">Sync now</string>
     <string name="account_syncing">Syncing…</string>
+    <!-- example %1$s: 4:30 PM -->
     <string name="account_synced_at">Synced at %1$s</string>
     <string name="account_never_synced">Hasn’t synced yet.</string>
     <string name="account_reset_sent">We sent a link to choose a new password. Open it on this device.</string>
     <string name="account_password_changed">Password changed.</string>
     <string name="account_device_renamed">Device name saved.</string>
     <string name="account_device_removed">%1$s is no longer part of the account.</string>
+    <!-- example %1$s: 2026-12-12 -->
     <string name="account_export_file_name">imago-account-%1$s.zip</string>
     <string name="account_deleted">The account was deleted. What was on this device stays, as local data.</string>
     <string name="account_signed_out_kept">You signed out. The data stays on this device.</string>
@@ -72,6 +76,7 @@
     <string name="account_exported_to">Data exported to %1$s.</string>
     <string name="account_passwords_differ">The two passwords don’t match.</string>
     <string name="account_reset_needs_email">Enter the account’s email to receive the link.</string>
+    <!-- example %1$s: 8 -->
     <string name="account_password_too_short">The password must have at least %1$s characters.</string>
     <string name="account_password_required">Enter the account password.</string>
     <string name="account_email_invalid">Enter a valid email.</string>
@@ -101,8 +106,11 @@
     <string name="support_benefit_own_photos">Share your recipes with your own photos, not only the sample ones.</string>
     <string name="support_not_premium">The editor, the composer and the sync stay the same for everyone.</string>
     <string name="support_needs_account">Supporting goes with your IMAGO account, so it shows on the website too.</string>
+    <!-- example %1$s: December 12, 2027 -->
     <string name="support_active">You’re a supporter until %1$s. Thank you.</string>
+    <!-- example %1$s: December 12, 2026 -->
     <string name="support_ended">Your support ended on %1$s.</string>
+    <!-- example %1$s: €1.00 -->
     <string name="support_buy">Support for %1$s a month</string>
     <string name="support_store_note">Paid through Google Play, and cancelled from your subscriptions there.</string>
     <string name="support_how">How to support</string>
