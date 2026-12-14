@@ -4,6 +4,7 @@ import androidx.paging.LoadState
 import androidx.paging.LoadStates
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
+import androidx.paging.filter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
@@ -20,6 +21,20 @@ import kotlinx.coroutines.flow.transformLatest
 internal fun Flow<AlbumUiModel?>.distinctAlbumContents(): Flow<AlbumUiModel?> = distinctUntilChanged { before, after ->
     before?.id == after?.id && before?.isPerson == after?.isPerson &&
         before?.placeAssetIds == after?.placeAssetIds && before?.isArchive == after?.isArchive
+}
+
+/**
+ * Drops an item whose key already came earlier in the same generation.
+ *
+ * The grid keys its tiles by asset id, and a repeated key crashes the lazy layout while scrolling.
+ * A server's search pages can overlap, and a row can move between two page reads before Room's
+ * invalidation lands, so the guarantee is made here rather than trusted to every source. Each
+ * [PagingData] is one generation and gets its own set.
+ */
+internal fun <Item : Any> PagingData<Item>.withoutRepeats(key: (Item) -> Any): PagingData<Item> {
+    val seen = HashSet<Any>()
+    // Paging applies a generation's transforms one page event at a time.
+    return filter { item -> seen.add(key(item)) }
 }
 
 /**

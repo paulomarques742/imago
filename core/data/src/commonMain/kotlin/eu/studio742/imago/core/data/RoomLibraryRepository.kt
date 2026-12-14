@@ -993,6 +993,8 @@ private class SmartSearchPagingSource(
     private val albumId: String?,
     private val personIds: List<String> = emptyList(),
 ) : PagingSource<Int, ImmichAsset>() {
+    private val returned = ReturnedAssets()
+
     override suspend fun load(params: LoadParams<Int>): LoadResult<Int, ImmichAsset> {
         val page = params.key ?: 1
         return try {
@@ -1034,7 +1036,8 @@ private class SmartSearchPagingSource(
                 data = stacked
                     .map { asset -> asset.copy(hasLocalRecipe = recipes.get(libraryKey, asset.id) != null) }
                     // "Edited" is not a criterion Immich knows: it is applied to what came back.
-                    .filter { filter != LibraryFilter.EDITED || it.isEdited || it.hasLocalRecipe },
+                    .filter { filter != LibraryFilter.EDITED || it.isEdited || it.hasLocalRecipe }
+                    .let(returned::firstTime),
                 prevKey = null,
                 nextKey = result.nextPage,
             )
@@ -1058,6 +1061,8 @@ private class AlbumAssetPagingSource(
     private val query: String?,
     private val personId: String? = null,
 ) : PagingSource<Int, ImmichAsset>() {
+    private val returned = ReturnedAssets()
+
     override suspend fun load(params: LoadParams<Int>): LoadResult<Int, ImmichAsset> {
         val page = params.key ?: 1
         return try {
@@ -1083,7 +1088,8 @@ private class AlbumAssetPagingSource(
                     .map { asset -> asset.copy(hasLocalRecipe = recipes.get(libraryKey, asset.id) != null) }
                     // "Edited" does not exist as a criterion in Immich and inside an album the list
                     // comes straight from the network: this is where the chip has to be applied.
-                    .filter { filter != LibraryFilter.EDITED || it.isEdited || it.hasLocalRecipe },
+                    .filter { filter != LibraryFilter.EDITED || it.isEdited || it.hasLocalRecipe }
+                    .let(returned::firstTime),
                 prevKey = null,
                 nextKey = result.nextPage,
             )
@@ -1093,4 +1099,15 @@ private class AlbumAssetPagingSource(
     }
 
     override fun getRefreshKey(state: PagingState<Int, ImmichAsset>): Int? = null
+}
+
+/**
+ * What a server's paged search has already handed out. Its pages can overlap (a new upload or an
+ * order with ties shifts them between requests), and a photo shown twice crashes the grid, which
+ * keys its tiles by id.
+ */
+internal class ReturnedAssets {
+    private val ids = HashSet<String>()
+
+    fun firstTime(assets: List<ImmichAsset>): List<ImmichAsset> = assets.filter { ids.add(it.id) }
 }

@@ -338,7 +338,9 @@ open class LibraryViewModel(
                     mediaType = activeType,
                 )
             }
-            pages.map { pagingData -> pagingData.map { asset -> asset.toAssetUiModel(library, asset.localRecipe()) } }
+            pages.map { pagingData ->
+                pagingData.map { asset -> asset.toAssetUiModel(library, asset.localRecipe()) }.withoutRepeats(AssetUiModel::id)
+            }
         }
 
     /** How the timeline sync is going, so the bar can say. */

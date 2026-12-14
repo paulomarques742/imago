@@ -154,6 +154,40 @@ class LibraryPagingTest {
         assertEquals(1, requests)
     }
 
+    @Test
+    fun aPhotoRepeatedAcrossPagesReachesTheGridOnce() = runTest {
+        // Two pages that overlap, as a server search can return them.
+        val pages = mapOf(0 to listOf("a", "b", "c"), 1 to listOf("c", "d", "a", "e"))
+        val feeds = MutableStateFlow("search").pagingForEachQuery(backgroundScope) {
+            Pager(PagingConfig(pageSize = 3, initialLoadSize = 3, prefetchDistance = 3, enablePlaceholders = false)) {
+                object : PagingSource<Int, String>() {
+                    override fun getRefreshKey(state: PagingState<Int, String>): Int? = null
+                    override suspend fun load(params: LoadParams<Int>): LoadResult<Int, String> {
+                        val key = params.key ?: 0
+                        return LoadResult.Page(pages.getValue(key), prevKey = null, nextKey = (key + 1).takeIf { it in pages })
+                    }
+                }
+            }.flow.map { data -> data.withoutRepeats { it } }
+        }
+        val display = display(feeds)
+        val presenter = display.awaitItems(listOf("a", "b", "c"))
+        presenter[2] // Reaching the end of the first page asks for the next one.
+        display.awaitItems(listOf("a", "b", "c", "d", "e"))
+    }
+
+    @Test
+    fun eachGenerationStartsWithNothingSeen() = runTest {
+        var items = listOf("a", "b")
+        val feeds = MutableStateFlow("timeline").pagingForEachQuery(backgroundScope) {
+            pager { items }.map { data -> data.withoutRepeats { it } }
+        }
+        val display = display(feeds)
+        val presenter = display.awaitItems(listOf("a", "b"))
+        items = listOf("c", "a", "b")
+        presenter.refresh()
+        display.awaitItems(listOf("c", "a", "b"))
+    }
+
     private fun pager(items: suspend () -> List<String>): Flow<PagingData<String>> =
         Pager(PagingConfig(pageSize = 10, enablePlaceholders = false)) {
             object : PagingSource<Int, String>() {
